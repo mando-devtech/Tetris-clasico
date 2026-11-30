@@ -4,7 +4,7 @@ tags:
   - proyecto/tetris-clasico
   - arquitectura
   - contratos
-updated: 2026-11-25
+updated: 2026-11-30
 ---
 
 # 02 — Arquitectura y Contratos de Módulos
@@ -37,8 +37,8 @@ tetris-clasico/
 │   ├── input.js                # Tetris.Input
 │   └── main.js                 # Tetris.Main
 └── tests/
-    ├── unit/                   # 6 archivos (43 tests con node --test)
-    └── e2e/                    # Harness + 6 áreas (66 tests Playwright)
+    ├── unit/                   # 6 archivos (45 tests con node --test)
+    └── e2e/                    # Harness + 7 suites (70 tests Playwright)
 ```
 
 ---
@@ -75,22 +75,24 @@ Cada módulo JS utiliza una **IIFE** compatible simultáneamente con navegador (
   - `DAS_MS = 160`, `ARR_MS = 35`, `SOFT_DROP_REPEAT_MS = 40`
   - `GAMEPAD_DEADZONE_X = 0.30`, `GAMEPAD_SOFT_DROP_Y = 0.45`
   - `TOUCH_SENSITIVITY_MIN = 1`, `MAX = 10`, `DEFAULT = 5`
+- **Modos y Sprint:** `GAME_MODES = { MARATHON: 'marathon', SPRINT: 'sprint' }`, `SPRINT_TARGET_LINES = 40`, `SPRINT_STORAGE_KEY = 'tetris_clasico_sprint_v1'`, `DEFAULT_SPRINT_STATE = { bestTimeMs: null, bestScore: 0, completedRuns: 0 }`.
 - **Curva de gravedad (`getGravityMs(level)`):** fórmula Guideline `((0.8 - (eff - 1) * 0.007) ^ (eff - 1)) * 1000` con `eff` acotado a `1..20`.
 
 ### `js/engine.js` (`Tetris.Engine`)
 - `createEngine({ rng, nextCount })` mantiene todo el estado de partida sin tocar el DOM.
+- `start(initialLevel, { mode, targetLines })` soporta **Maratón** (nivel sube cada 10 líneas) y **Sprint 40 Líneas** (nivel fijo, cronómetro `elapsedMs` congelado en pausa y cierre con `reason = 'sprint_complete'` al alcanzar `targetLines`).
 - Implementa **7-Bag** (Fisher-Yates), caída por gravedad multi-fila (`while` para niveles >1G), *Extended Placement Lock Delay*, *Hold* (reinicia rotación a `0`), *Hard Drop* (`+2/celda`), *Soft Drop* (`+1/celda`), detección de `block_out` / `lock_out` y puntuación con `Combo` y `Back-to-Back`.
-- Emite eventos estructurados (`move`, `rotate`, `hold`, `softDrop`, `hardDrop`, `lock`, `lineClear`, `levelUp`, `gameOver`) consumidos por `Audio` y `Renderer`.
+- Emite eventos estructurados (`move`, `rotate`, `hold`, `softDrop`, `hardDrop`, `lock`, `lineClear`, `levelUp`, `sprintComplete`, `gameOver`) consumidos por `Audio` y `Renderer`.
 
 ### `js/audio.js` (`Tetris.Audio`)
-- Sintetiza en tiempo real vía `AudioContext` (osciladores `square`, `triangle`, `sine`, `sawtooth` + envolventes `GainNode`).
+- Sintetiza en tiempo real vía `AudioContext` (osciladores `square`, `triangle`, `sine`, `sawtooth` + envolventes `GainNode`), incluyendo fanfarria `victory` para Sprint completado.
 - Scheduler con *lookahead* (`25 ms` / `120 ms`) para **Korobeiniki** a `144 BPM` (`24` compases `A-A-B`, `96` tiempos en total, voz principal + bajo).
 - Pausa y limpia osciladores activos inmediatamente al pausar, silenciar o terminar la partida.
 
 ### `js/renderer.js` (`Tetris.Renderer`)
 - Calcula tamaño entero de celda (`Math.max(12, Math.floor(Math.min(availW/10, availH/20)))`) y limita `devicePixelRatio` a `<= 2`.
 - Adapta `#next-canvas` verticalmente en escritorio (`96×228`) y horizontalmente en móvil (`126×44`).
-- Renderiza cuadrícula, bloques con bisel/brillo, pieza fantasma, pulso sutil de *lock delay*, partículas (`<= 120`), estela de *Hard Drop* y textos flotantes (`¡TETRIS!`, `BACK TO BACK`, `COMBO ×N`, `¡NIVEL N!`).
+- Renderiza cuadrícula, bloques con bisel/brillo, pieza fantasma, pulso sutil de *lock delay*, partículas (`<= 120`), estela de *Hard Drop* y textos flotantes (`¡TETRIS!`, `BACK TO BACK`, `COMBO ×N`, `¡NIVEL N!`, `¡40 LÍNEAS!`).
 
 ### `js/input.js` (`Tetris.Input`)
 - **`computeTouchThresholds(sensitivity, cellSizePx)`:** escala `factor = 1.5 - (s - 1) * (0.9 / 9)` para adaptar `pxPerCell`, `softDropStepPx`, `flickMinDistPx`, `holdSwipeMinPx` y `flickMinVelPxPerMs` (`0.42` en S=1 a `0.28` en S=10, ventana `260 ms`).
@@ -98,7 +100,7 @@ Cada módulo JS utiliza una **IIFE** compatible simultáneamente con navegador (
 - **Gamepad API:** sondea `navigator.getGamepads()` cada frame y escucha `gamepadconnected`/`gamepaddisconnected`; aplica `deadzone 0.30`, *DAS/ARR* lateral y detección de flanco de subida (*rising edge*) en botones.
 
 ### `js/main.js` (`Tetris.Main`)
-- Persistencia bajo `'tetris_clasico_v1'` con sanitización de rangos (`sanitizeState`) y respaldo en memoria si `localStorage` falla o está corrupto.
+- Persistencia general bajo `'tetris_clasico_v1'` (`sanitizeState`) y récords de Sprint bajo `'tetris_clasico_sprint_v1'` (`sanitizeSprintState`, `loadSprintState`, `saveSprintState`, `formatTimeMs`), con respaldo en memoria si `localStorage` falla o está corrupto.
 - Estructura JSON guardada:
   ```json
   {
