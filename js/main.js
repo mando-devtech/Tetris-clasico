@@ -14,8 +14,17 @@
 
   var STORAGE_KEY = Constants ? Constants.STORAGE_KEY : 'tetris_clasico_v1';
   var SPRINT_STORAGE_KEY = Constants ? Constants.SPRINT_STORAGE_KEY : 'tetris_clasico_sprint_v1';
-  var GAME_MODES = Constants && Constants.GAME_MODES ? Constants.GAME_MODES : { MARATHON: 'marathon', SPRINT: 'sprint' };
+  var MODES_STORAGE_KEY = Constants ? Constants.MODES_STORAGE_KEY : 'tetris_clasico_modes_v1';
+  var GAME_MODES = Constants && Constants.GAME_MODES ? Constants.GAME_MODES : {
+    MARATHON: 'marathon',
+    SPRINT: 'sprint',
+    ULTRA: 'ultra',
+    ZEN: 'zen',
+    DIG: 'dig'
+  };
   var SPRINT_TARGET_LINES = Constants ? Constants.SPRINT_TARGET_LINES : 40;
+  var ULTRA_DURATION_MS = Constants ? Constants.ULTRA_DURATION_MS : 120000;
+  var DIG_GARBAGE_ROWS = Constants ? Constants.DIG_GARBAGE_ROWS : 10;
   var DEFAULT_STATE = Constants ? Constants.DEFAULT_STATE : {
     bestScore: 0,
     bestLevel: 0,
@@ -30,9 +39,14 @@
     bestScore: 0,
     completedRuns: 0
   };
+  var DEFAULT_MODES_STATE = Constants && Constants.DEFAULT_MODES_STATE ? Constants.DEFAULT_MODES_STATE : {
+    ultra: { bestScore: 0, bestLines: 0, completedRuns: 0 },
+    dig: { bestTimeMs: null, bestScore: 0, completedRuns: 0 }
+  };
 
   var memoryFallbackState = null;
   var memoryFallbackSprintState = null;
+  var memoryFallbackModesState = null;
 
   function formatTimeMs(ms) {
     var safeMs = typeof ms === 'number' && isFinite(ms) && ms > 0 ? ms : 0;
@@ -194,6 +208,80 @@
     return merged;
   }
 
+  function cloneDefaultModesState() {
+    return {
+      ultra: { bestScore: 0, bestLines: 0, completedRuns: 0 },
+      dig: { bestTimeMs: null, bestScore: 0, completedRuns: 0 }
+    };
+  }
+
+  function sanitizeModesState(raw) {
+    var base = cloneDefaultModesState();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return base;
+    }
+    if (raw.ultra && typeof raw.ultra === 'object' && !Array.isArray(raw.ultra)) {
+      base.ultra.bestScore = sanitizeInt(raw.ultra.bestScore, 0, null, 0);
+      base.ultra.bestLines = sanitizeInt(raw.ultra.bestLines, 0, null, 0);
+      base.ultra.completedRuns = sanitizeInt(raw.ultra.completedRuns, 0, null, 0);
+    }
+    if (raw.dig && typeof raw.dig === 'object' && !Array.isArray(raw.dig)) {
+      if (typeof raw.dig.bestTimeMs === 'number' && isFinite(raw.dig.bestTimeMs) && raw.dig.bestTimeMs > 0) {
+        base.dig.bestTimeMs = Math.round(raw.dig.bestTimeMs);
+      }
+      base.dig.bestScore = sanitizeInt(raw.dig.bestScore, 0, null, 0);
+      base.dig.completedRuns = sanitizeInt(raw.dig.completedRuns, 0, null, 0);
+    }
+    return base;
+  }
+
+  function loadModesState(storageObj) {
+    try {
+      var store = storageObj !== undefined ? storageObj : (typeof window !== 'undefined' ? window.localStorage : null);
+      if (!store || typeof store.getItem !== 'function') {
+        return memoryFallbackModesState ? sanitizeModesState(memoryFallbackModesState) : cloneDefaultModesState();
+      }
+      var rawText = store.getItem(MODES_STORAGE_KEY);
+      if (!rawText) {
+        return memoryFallbackModesState ? sanitizeModesState(memoryFallbackModesState) : cloneDefaultModesState();
+      }
+      var parsed = JSON.parse(rawText);
+      var clean = sanitizeModesState(parsed);
+      memoryFallbackModesState = clean;
+      return clean;
+    } catch (err) {
+      return memoryFallbackModesState ? sanitizeModesState(memoryFallbackModesState) : cloneDefaultModesState();
+    }
+  }
+
+  function saveModesState(partialState, storageObj) {
+    var current = loadModesState(storageObj);
+    var pUltra = partialState && partialState.ultra ? partialState.ultra : {};
+    var pDig = partialState && partialState.dig ? partialState.dig : {};
+    var merged = sanitizeModesState({
+      ultra: {
+        bestScore: pUltra.bestScore !== undefined ? pUltra.bestScore : current.ultra.bestScore,
+        bestLines: pUltra.bestLines !== undefined ? pUltra.bestLines : current.ultra.bestLines,
+        completedRuns: pUltra.completedRuns !== undefined ? pUltra.completedRuns : current.ultra.completedRuns
+      },
+      dig: {
+        bestTimeMs: pDig.bestTimeMs !== undefined ? pDig.bestTimeMs : current.dig.bestTimeMs,
+        bestScore: pDig.bestScore !== undefined ? pDig.bestScore : current.dig.bestScore,
+        completedRuns: pDig.completedRuns !== undefined ? pDig.completedRuns : current.dig.completedRuns
+      }
+    });
+    memoryFallbackModesState = merged;
+    try {
+      var store = storageObj !== undefined ? storageObj : (typeof window !== 'undefined' ? window.localStorage : null);
+      if (store && typeof store.setItem === 'function') {
+        store.setItem(MODES_STORAGE_KEY, JSON.stringify(merged));
+      }
+    } catch (err) {
+      // Fallback safely to in-memory state
+    }
+    return merged;
+  }
+
   function registerPwaIfHttp() {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
       return;
@@ -230,6 +318,7 @@
 
     var state = loadState();
     var sprintState = loadSprintState();
+    var modesState = loadModesState();
     var selectedMode = GAME_MODES.MARATHON;
     var settingsOpen = false;
     var lastStatus = 'menu';
@@ -246,12 +335,17 @@
       levelValue: document.getElementById('level-value'),
       linesValue: document.getElementById('lines-value'),
       linesTargetSuffix: document.getElementById('lines-target-suffix'),
+      garbageRow: document.getElementById('garbage-row'),
+      garbageValue: document.getElementById('garbage-value'),
+      garbageTargetSuffix: document.getElementById('garbage-target-suffix'),
       timeRow: document.getElementById('time-row'),
       timeValue: document.getElementById('time-value'),
       bestScoreValue: document.getElementById('best-score-value'),
       bestLevelValue: document.getElementById('best-level-value'),
       bestLinesValue: document.getElementById('best-lines-value'),
       bestSprintTimeValue: document.getElementById('best-sprint-time-value'),
+      bestUltraScoreValue: document.getElementById('best-ultra-score-value'),
+      bestDigTimeValue: document.getElementById('best-dig-time-value'),
       btnPause: document.getElementById('btn-pause'),
       btnSettings: document.getElementById('btn-settings'),
       btnMusic: document.getElementById('btn-music'),
@@ -260,6 +354,9 @@
       overlayStart: document.getElementById('overlay-start'),
       btnModeMarathon: document.getElementById('btn-mode-marathon'),
       btnModeSprint: document.getElementById('btn-mode-sprint'),
+      btnModeUltra: document.getElementById('btn-mode-ultra'),
+      btnModeZen: document.getElementById('btn-mode-zen'),
+      btnModeDig: document.getElementById('btn-mode-dig'),
       startSubtitle: document.getElementById('start-subtitle'),
       pickerLevelLabel: document.getElementById('picker-level-label'),
       btnLevelDown: document.getElementById('btn-level-down'),
@@ -351,33 +448,72 @@
           ? formatTimeMs(sprintState.bestTimeMs)
           : '--:--.--';
       }
+      if (el.bestUltraScoreValue) {
+        el.bestUltraScoreValue.textContent = String(modesState.ultra.bestScore);
+      }
+      if (el.bestDigTimeValue) {
+        el.bestDigTimeValue.textContent = modesState.dig.bestTimeMs !== null
+          ? formatTimeMs(modesState.dig.bestTimeMs)
+          : '--:--.--';
+      }
     }
 
+    var MODE_META = {};
+    MODE_META[GAME_MODES.MARATHON] = { subtitle: 'Modo Maratón', picker: 'Nivel inicial', className: '' };
+    MODE_META[GAME_MODES.SPRINT] = { subtitle: 'Sprint · 40 líneas', picker: 'Velocidad fija (nivel)', className: 'mode-sprint' };
+    MODE_META[GAME_MODES.ULTRA] = { subtitle: 'Ultra · 2 minutos', picker: 'Velocidad fija (nivel)', className: 'mode-ultra' };
+    MODE_META[GAME_MODES.ZEN] = { subtitle: 'Modo Zen · Sin Game Over', picker: 'Velocidad fija (nivel)', className: 'mode-zen' };
+    MODE_META[GAME_MODES.DIG] = { subtitle: 'Dig · 10 filas de basura', picker: 'Velocidad fija (nivel)', className: 'mode-dig' };
+
+    var modeButtons = [
+      { btn: el.btnModeMarathon, mode: GAME_MODES.MARATHON },
+      { btn: el.btnModeSprint, mode: GAME_MODES.SPRINT },
+      { btn: el.btnModeUltra, mode: GAME_MODES.ULTRA },
+      { btn: el.btnModeZen, mode: GAME_MODES.ZEN },
+      { btn: el.btnModeDig, mode: GAME_MODES.DIG }
+    ];
+
     function syncModeUI() {
+      var meta = MODE_META[selectedMode] || MODE_META[GAME_MODES.MARATHON];
       var isSprint = selectedMode === GAME_MODES.SPRINT;
+      var isUltra = selectedMode === GAME_MODES.ULTRA;
+      var isDig = selectedMode === GAME_MODES.DIG;
+
       if (el.appShell) {
         el.appShell.classList.toggle('mode-sprint', isSprint);
+        el.appShell.classList.toggle('mode-ultra', isUltra);
+        el.appShell.classList.toggle('mode-zen', selectedMode === GAME_MODES.ZEN);
+        el.appShell.classList.toggle('mode-dig', isDig);
       }
-      if (el.btnModeMarathon) {
-        el.btnModeMarathon.classList.toggle('is-selected', !isSprint);
-        el.btnModeMarathon.setAttribute('aria-pressed', String(!isSprint));
+
+      var idx, item, active;
+      for (idx = 0; idx < modeButtons.length; idx++) {
+        item = modeButtons[idx];
+        if (item.btn) {
+          active = item.mode === selectedMode;
+          item.btn.classList.toggle('is-selected', active);
+          item.btn.setAttribute('aria-pressed', String(active));
+        }
       }
-      if (el.btnModeSprint) {
-        el.btnModeSprint.classList.toggle('is-selected', isSprint);
-        el.btnModeSprint.setAttribute('aria-pressed', String(isSprint));
-      }
-      if (el.startSubtitle) {
-        el.startSubtitle.textContent = isSprint ? 'Sprint · 40 líneas' : 'Modo Maratón';
-      }
-      if (el.pickerLevelLabel) {
-        el.pickerLevelLabel.textContent = isSprint ? 'Velocidad fija (nivel)' : 'Nivel inicial';
-      }
+
+      if (el.startSubtitle) el.startSubtitle.textContent = meta.subtitle;
+      if (el.pickerLevelLabel) el.pickerLevelLabel.textContent = meta.picker;
       if (el.linesTargetSuffix) {
         el.linesTargetSuffix.hidden = !isSprint;
         el.linesTargetSuffix.textContent = '/' + SPRINT_TARGET_LINES;
       }
+      if (el.garbageRow) el.garbageRow.hidden = !isDig;
+      if (el.garbageTargetSuffix) el.garbageTargetSuffix.textContent = '/' + DIG_GARBAGE_ROWS;
       if (el.timeRow) {
-        el.timeRow.hidden = !isSprint;
+        el.timeRow.hidden = !(isSprint || isUltra || isDig);
+      }
+      if (engine.getSnapshot().status === 'menu') {
+        if (el.timeValue) {
+          el.timeValue.textContent = formatTimeMs(isUltra ? ULTRA_DURATION_MS : 0);
+        }
+        if (el.garbageValue && isDig) {
+          el.garbageValue.textContent = String(DIG_GARBAGE_ROWS);
+        }
       }
     }
 
@@ -398,9 +534,31 @@
       if (el.scoreValue) el.scoreValue.textContent = String(snap.score);
       if (el.levelValue) el.levelValue.textContent = String(snap.level);
       if (el.linesValue) el.linesValue.textContent = String(snap.lines);
-      if (el.timeValue && snap.mode === GAME_MODES.SPRINT) {
-        el.timeValue.textContent = formatTimeMs(snap.elapsedMs);
+      if (el.garbageValue && snap.mode === GAME_MODES.DIG && snap.garbageRemaining !== null) {
+        el.garbageValue.textContent = String(snap.garbageRemaining);
       }
+      if (el.timeValue) {
+        if (snap.mode === GAME_MODES.ULTRA && snap.timeRemainingMs !== null) {
+          el.timeValue.textContent = formatTimeMs(snap.timeRemainingMs);
+        } else if (snap.mode === GAME_MODES.SPRINT || snap.mode === GAME_MODES.DIG) {
+          el.timeValue.textContent = formatTimeMs(snap.elapsedMs);
+        }
+      }
+    }
+
+    function setGameoverSummary(title, ev, showTime, targetSuffix, isNewRecord) {
+      if (el.gameoverTitle) el.gameoverTitle.textContent = title;
+      if (el.finalScoreValue) el.finalScoreValue.textContent = String(ev.score);
+      if (el.finalLevelValue) el.finalLevelValue.textContent = String(ev.level);
+      if (el.finalLinesValue) el.finalLinesValue.textContent = String(ev.lines);
+      if (el.finalLinesTarget) {
+        el.finalLinesTarget.hidden = !targetSuffix;
+        if (targetSuffix) el.finalLinesTarget.textContent = targetSuffix;
+      }
+      if (el.finalTimeItem) el.finalTimeItem.hidden = !showTime;
+      if (el.finalTimeValue && showTime) el.finalTimeValue.textContent = formatTimeMs(ev.timeMs);
+      if (el.gameoverSummaryStats) el.gameoverSummaryStats.classList.toggle('has-time', Boolean(showTime));
+      if (el.gameoverRecordBadge) el.gameoverRecordBadge.hidden = !isNewRecord;
     }
 
     function processEvents(events) {
@@ -414,10 +572,10 @@
       for (i = 0; i < events.length; i++) {
         ev = events[i];
         if (ev.type === 'gameOver') {
+          var won = Boolean(ev.victory);
           if (ev.mode === GAME_MODES.SPRINT) {
-            var isSprintWin = Boolean(ev.victory);
-            var isNewSprintRecord = isSprintWin && (sprintState.bestTimeMs === null || ev.timeMs < sprintState.bestTimeMs);
-            if (isSprintWin) {
+            var isNewSprintRecord = won && (sprintState.bestTimeMs === null || ev.timeMs < sprintState.bestTimeMs);
+            if (won) {
               sprintState = saveSprintState({
                 bestTimeMs: isNewSprintRecord ? Math.max(1, Math.round(ev.timeMs)) : sprintState.bestTimeMs,
                 bestScore: Math.max(sprintState.bestScore, ev.score),
@@ -425,20 +583,33 @@
               });
               syncRecordsUI();
             }
-            if (el.gameoverTitle) {
-              el.gameoverTitle.textContent = isSprintWin ? '¡SPRINT COMPLETADO!' : 'FIN DE LA PARTIDA';
+            setGameoverSummary(won ? '¡SPRINT COMPLETADO!' : 'FIN DE LA PARTIDA', ev, true, '/' + SPRINT_TARGET_LINES, isNewSprintRecord);
+          } else if (ev.mode === GAME_MODES.ULTRA) {
+            var isNewUltraRecord = won && ev.score > modesState.ultra.bestScore && ev.score > 0;
+            if (won) {
+              modesState = saveModesState({
+                ultra: {
+                  bestScore: Math.max(modesState.ultra.bestScore, ev.score),
+                  bestLines: Math.max(modesState.ultra.bestLines, ev.lines),
+                  completedRuns: modesState.ultra.completedRuns + 1
+                }
+              });
+              syncRecordsUI();
             }
-            if (el.finalScoreValue) el.finalScoreValue.textContent = String(ev.score);
-            if (el.finalLevelValue) el.finalLevelValue.textContent = String(ev.level);
-            if (el.finalLinesValue) el.finalLinesValue.textContent = String(ev.lines);
-            if (el.finalLinesTarget) {
-              el.finalLinesTarget.hidden = false;
-              el.finalLinesTarget.textContent = '/' + SPRINT_TARGET_LINES;
+            setGameoverSummary(won ? '¡ULTRA COMPLETADO!' : 'FIN DE LA PARTIDA', ev, true, null, isNewUltraRecord);
+          } else if (ev.mode === GAME_MODES.DIG) {
+            var isNewDigRecord = won && (modesState.dig.bestTimeMs === null || ev.timeMs < modesState.dig.bestTimeMs);
+            if (won) {
+              modesState = saveModesState({
+                dig: {
+                  bestTimeMs: isNewDigRecord ? Math.max(1, Math.round(ev.timeMs)) : modesState.dig.bestTimeMs,
+                  bestScore: Math.max(modesState.dig.bestScore, ev.score),
+                  completedRuns: modesState.dig.completedRuns + 1
+                }
+              });
+              syncRecordsUI();
             }
-            if (el.finalTimeItem) el.finalTimeItem.hidden = false;
-            if (el.finalTimeValue) el.finalTimeValue.textContent = formatTimeMs(ev.timeMs);
-            if (el.gameoverSummaryStats) el.gameoverSummaryStats.classList.add('has-time');
-            if (el.gameoverRecordBadge) el.gameoverRecordBadge.hidden = !isNewSprintRecord;
+            setGameoverSummary(won ? '¡EXCAVACIÓN COMPLETA!' : 'FIN DE LA PARTIDA', ev, true, null, isNewDigRecord);
           } else {
             var isNewRecord = ev.score > state.bestScore && ev.score > 0;
             state = saveState({
@@ -447,14 +618,7 @@
               bestLines: Math.max(state.bestLines, ev.lines)
             });
             syncRecordsUI();
-            if (el.gameoverTitle) el.gameoverTitle.textContent = 'FIN DE LA PARTIDA';
-            if (el.finalScoreValue) el.finalScoreValue.textContent = String(ev.score);
-            if (el.finalLevelValue) el.finalLevelValue.textContent = String(ev.level);
-            if (el.finalLinesValue) el.finalLinesValue.textContent = String(ev.lines);
-            if (el.finalLinesTarget) el.finalLinesTarget.hidden = true;
-            if (el.finalTimeItem) el.finalTimeItem.hidden = true;
-            if (el.gameoverSummaryStats) el.gameoverSummaryStats.classList.remove('has-time');
-            if (el.gameoverRecordBadge) el.gameoverRecordBadge.hidden = !isNewRecord;
+            setGameoverSummary('FIN DE LA PARTIDA', ev, false, null, isNewRecord);
           }
         }
       }
@@ -624,17 +788,20 @@
     });
 
     function selectMode(nextMode) {
-      selectedMode = nextMode === GAME_MODES.SPRINT ? GAME_MODES.SPRINT : GAME_MODES.MARATHON;
+      selectedMode = MODE_META[nextMode] ? nextMode : GAME_MODES.MARATHON;
       syncModeUI();
     }
 
-    bindButton(el.btnModeMarathon, function () {
-      selectMode(GAME_MODES.MARATHON);
-    });
-
-    bindButton(el.btnModeSprint, function () {
-      selectMode(GAME_MODES.SPRINT);
-    });
+    (function bindModeButtons() {
+      var i;
+      for (i = 0; i < modeButtons.length; i++) {
+        (function (entry) {
+          bindButton(entry.btn, function () {
+            selectMode(entry.mode);
+          });
+        })(modeButtons[i]);
+      }
+    })();
 
     function toggleMusic() {
       var next = !audio.isMusicEnabled();
@@ -756,8 +923,10 @@
   var api = {
     STORAGE_KEY: STORAGE_KEY,
     SPRINT_STORAGE_KEY: SPRINT_STORAGE_KEY,
+    MODES_STORAGE_KEY: MODES_STORAGE_KEY,
     DEFAULT_STATE: DEFAULT_STATE,
     DEFAULT_SPRINT_STATE: DEFAULT_SPRINT_STATE,
+    DEFAULT_MODES_STATE: DEFAULT_MODES_STATE,
     formatTimeMs: formatTimeMs,
     sanitizeState: sanitizeState,
     loadState: loadState,
@@ -765,6 +934,9 @@
     sanitizeSprintState: sanitizeSprintState,
     loadSprintState: loadSprintState,
     saveSprintState: saveSprintState,
+    sanitizeModesState: sanitizeModesState,
+    loadModesState: loadModesState,
+    saveModesState: saveModesState,
     bootApp: bootApp
   };
 

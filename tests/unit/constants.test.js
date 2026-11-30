@@ -664,9 +664,24 @@ describe('5. Timing, Scoring, Storage & Cache Invariants', () => {
 
     assert.strictEqual(Constants.STORAGE_KEY, 'tetris_clasico_v1');
     assert.strictEqual(Constants.SPRINT_STORAGE_KEY, 'tetris_clasico_sprint_v1');
+    assert.strictEqual(Constants.MODES_STORAGE_KEY, 'tetris_clasico_modes_v1');
     assert.strictEqual(Constants.CACHE_NAME, 'tetris-clasico-v1');
-    assert.deepStrictEqual(Constants.GAME_MODES, { MARATHON: 'marathon', SPRINT: 'sprint' });
+    assert.deepStrictEqual(Constants.GAME_MODES, {
+      MARATHON: 'marathon',
+      SPRINT: 'sprint',
+      ULTRA: 'ultra',
+      ZEN: 'zen',
+      DIG: 'dig'
+    });
     assert.strictEqual(Constants.SPRINT_TARGET_LINES, 40);
+    assert.strictEqual(Constants.ULTRA_DURATION_MS, 120000);
+    assert.strictEqual(Constants.DIG_GARBAGE_ROWS, 10);
+    assert.strictEqual(Constants.GARBAGE_CELL, 'G');
+    assert.strictEqual(typeof Constants.GARBAGE_COLOR.fill, 'string');
+    assert.deepStrictEqual(Constants.DEFAULT_MODES_STATE, {
+      ultra: { bestScore: 0, bestLines: 0, completedRuns: 0 },
+      dig: { bestTimeMs: null, bestScore: 0, completedRuns: 0 }
+    });
     assert.deepStrictEqual(Constants.DEFAULT_SPRINT_STATE, {
       bestTimeMs: null,
       bestScore: 0,

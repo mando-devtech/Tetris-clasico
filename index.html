@@ -75,6 +75,14 @@
               <dt>Mejor Sprint</dt>
               <dd id="best-sprint-time-value">--:--.--</dd>
             </div>
+            <div class="stat-row" id="best-ultra-row">
+              <dt>Mejor Ultra</dt>
+              <dd id="best-ultra-score-value">0</dd>
+            </div>
+            <div class="stat-row" id="best-dig-row">
+              <dt>Mejor Dig</dt>
+              <dd id="best-dig-time-value">--:--.--</dd>
+            </div>
           </dl>
         </section>
       </aside>
@@ -90,6 +98,9 @@
             <div class="mode-switch" role="group" aria-label="Modo de juego">
               <button type="button" id="btn-mode-marathon" class="mode-btn is-selected" data-mode="marathon" aria-pressed="true">Maratón</button>
               <button type="button" id="btn-mode-sprint" class="mode-btn" data-mode="sprint" aria-pressed="false">Sprint 40L</button>
+              <button type="button" id="btn-mode-ultra" class="mode-btn" data-mode="ultra" aria-pressed="false">Ultra 2m</button>
+              <button type="button" id="btn-mode-zen" class="mode-btn" data-mode="zen" aria-pressed="false">Zen</button>
+              <button type="button" id="btn-mode-dig" class="mode-btn" data-mode="dig" aria-pressed="false">Dig</button>
             </div>
             <p id="start-subtitle" class="overlay-subtitle">Modo Maratón</p>
 
@@ -170,13 +181,17 @@
               <dt>Puntaje</dt>
               <dd id="score-value">0</dd>
             </div>
-            <div class="stat-row">
+            <div class="stat-row" id="level-row">
               <dt>Nivel</dt>
               <dd id="level-value">1</dd>
             </div>
-            <div class="stat-row">
+            <div class="stat-row" id="lines-row">
               <dt>Líneas</dt>
               <dd><span id="lines-value">0</span><span id="lines-target-suffix" class="target-suffix" hidden>/40</span></dd>
+            </div>
+            <div class="stat-row" id="garbage-row" hidden>
+              <dt>Basura</dt>
+              <dd><span id="garbage-value">10</span><span id="garbage-target-suffix" class="target-suffix">/10</span></dd>
             </div>
             <div class="stat-row" id="time-row" hidden>
               <dt>Tiempo</dt>

@@ -217,4 +217,83 @@ describe('Tetris.Engine', () => {
     assert.equal(snap.linesRemaining, 0);
     assert.equal(snap.level, 5);
   });
+
+  it('runs Ultra 2-minute countdown mode and ends cleanly on timeout', () => {
+    const engine = Engine.createEngine({ rng: makeLcg(19) });
+    engine.start(3, { mode: 'ultra', durationMs: 2000 });
+    let snap = engine.getSnapshot();
+    assert.equal(snap.mode, 'ultra');
+    assert.equal(snap.timeRemainingMs, 2000);
+    assert.equal(snap.level, 3);
+
+    engine.step(750);
+    assert.equal(engine.getSnapshot().timeRemainingMs, 1250);
+    engine.pause();
+    engine.step(1000);
+    assert.equal(engine.getSnapshot().timeRemainingMs, 1250);
+    engine.resume();
+
+    // Overshoot past remaining 1250ms -> stops exactly at 2000ms with ultra_complete
+    const endRes = engine.step(3000);
+    assert.ok(endRes.events.some(e => e.type === 'ultraComplete'));
+    const goEv = endRes.events.find(e => e.type === 'gameOver');
+    assert.ok(goEv);
+    assert.equal(goEv.reason, 'ultra_complete');
+    assert.equal(goEv.victory, true);
+    snap = engine.getSnapshot();
+    assert.equal(snap.status, 'gameover');
+    assert.equal(snap.timeRemainingMs, 0);
+    assert.equal(snap.activePiece, null);
+  });
+
+  it('runs Zen mode infinitely without Game Over and resets board on top-out', () => {
+    const engine = Engine.createEngine({ rng: makeLcg(55) });
+    engine.start(2, { mode: 'zen' });
+    let sawZenReset = false;
+    for (let i = 0; i < 60; i++) {
+      const res = engine.hardDrop();
+      if (res.events.some(e => e.type === 'zenReset')) {
+        sawZenReset = true;
+      }
+      assert.equal(engine.getSnapshot().status, 'playing');
+    }
+    assert.equal(sawZenReset, true);
+    assert.equal(engine.getSnapshot().level, 2);
+  });
+
+  it('runs Dig mode with seeded garbage rows and completes when excavated', () => {
+    const engine = Engine.createEngine({ rng: () => 0.99 });
+    engine.start(1, { mode: 'dig', garbageRows: 1 });
+    let snap = engine.getSnapshot();
+    assert.equal(snap.mode, 'dig');
+    assert.equal(snap.garbageTarget, 1);
+    assert.equal(snap.garbageRemaining, 1);
+
+    // Find the single hole column in row 23 (TOTAL_ROWS - 1)
+    const bottomRow = snap.board[Constants.TOTAL_ROWS - 1];
+    const holeCol = bottomRow.indexOf(null);
+    assert.ok(holeCol >= 0 && holeCol < Constants.COLS);
+    assert.equal(bottomRow.filter(c => c === Constants.GARBAGE_CELL).length, Constants.COLS - 1);
+
+    // First bag starts with I (customRng=0.99); rotate CW (col+2 of 4x4 matrix) and drop into holeCol!
+    assert.equal(snap.activePiece.type, 'I');
+    engine.rotateCW();
+    const curCol = engine.getSnapshot().activePiece.col + 2;
+    const diff = holeCol - curCol;
+    for (let i = 0; i < Math.abs(diff); i++) {
+      if (diff < 0) engine.moveLeft();
+      else engine.moveRight();
+    }
+    engine.step(250);
+    const res = engine.hardDrop();
+    assert.ok(res.events.some(e => e.type === 'digComplete'));
+    const goEv = res.events.find(e => e.type === 'gameOver');
+    assert.ok(goEv);
+    assert.equal(goEv.reason, 'dig_complete');
+    assert.equal(goEv.victory, true);
+    snap = engine.getSnapshot();
+    assert.equal(snap.status, 'gameover');
+    assert.equal(snap.garbageRemaining, 0);
+    assert.equal(snap.elapsedMs, 250);
+  });
 });

@@ -330,9 +330,10 @@ body {
 }
 
 .mode-switch {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
   padding: 4px;
   border-radius: var(--radius-md);
   background: rgba(9, 13, 26, 0.72);
@@ -340,13 +341,15 @@ body {
 }
 
 .mode-btn {
-  padding: 7px 10px;
+  flex: 1 1 calc(33.33% - 6px);
+  padding: 6px 6px;
   border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
@@ -786,6 +789,15 @@ body {
     display: none;
   }
 
+  .app-shell.mode-ultra #level-row {
+    display: none;
+  }
+
+  .app-shell.mode-dig #score-row,
+  .app-shell.mode-dig #level-row {
+    display: none;
+  }
+
   .board-stage {
     grid-column: 1 / -1;
     grid-row: 2;
@@ -859,6 +871,14 @@ body {
               <dt>Mejor Sprint</dt>
               <dd id="best-sprint-time-value">--:--.--</dd>
             </div>
+            <div class="stat-row" id="best-ultra-row">
+              <dt>Mejor Ultra</dt>
+              <dd id="best-ultra-score-value">0</dd>
+            </div>
+            <div class="stat-row" id="best-dig-row">
+              <dt>Mejor Dig</dt>
+              <dd id="best-dig-time-value">--:--.--</dd>
+            </div>
           </dl>
         </section>
       </aside>
@@ -874,6 +894,9 @@ body {
             <div class="mode-switch" role="group" aria-label="Modo de juego">
               <button type="button" id="btn-mode-marathon" class="mode-btn is-selected" data-mode="marathon" aria-pressed="true">Maratón</button>
               <button type="button" id="btn-mode-sprint" class="mode-btn" data-mode="sprint" aria-pressed="false">Sprint 40L</button>
+              <button type="button" id="btn-mode-ultra" class="mode-btn" data-mode="ultra" aria-pressed="false">Ultra 2m</button>
+              <button type="button" id="btn-mode-zen" class="mode-btn" data-mode="zen" aria-pressed="false">Zen</button>
+              <button type="button" id="btn-mode-dig" class="mode-btn" data-mode="dig" aria-pressed="false">Dig</button>
             </div>
             <p id="start-subtitle" class="overlay-subtitle">Modo Maratón</p>
 
@@ -954,13 +977,17 @@ body {
               <dt>Puntaje</dt>
               <dd id="score-value">0</dd>
             </div>
-            <div class="stat-row">
+            <div class="stat-row" id="level-row">
               <dt>Nivel</dt>
               <dd id="level-value">1</dd>
             </div>
-            <div class="stat-row">
+            <div class="stat-row" id="lines-row">
               <dt>Líneas</dt>
               <dd><span id="lines-value">0</span><span id="lines-target-suffix" class="target-suffix" hidden>/40</span></dd>
+            </div>
+            <div class="stat-row" id="garbage-row" hidden>
+              <dt>Basura</dt>
+              <dd><span id="garbage-value">10</span><span id="garbage-target-suffix" class="target-suffix">/10</span></dd>
             </div>
             <div class="stat-row" id="time-row" hidden>
               <dt>Tiempo</dt>
@@ -1260,13 +1287,26 @@ body {
 
   var STORAGE_KEY = 'tetris_clasico_v1';
   var SPRINT_STORAGE_KEY = 'tetris_clasico_sprint_v1';
+  var MODES_STORAGE_KEY = 'tetris_clasico_modes_v1';
   var CACHE_NAME = 'tetris-clasico-v1';
 
   var GAME_MODES = {
     MARATHON: 'marathon',
-    SPRINT: 'sprint'
+    SPRINT: 'sprint',
+    ULTRA: 'ultra',
+    ZEN: 'zen',
+    DIG: 'dig'
   };
   var SPRINT_TARGET_LINES = 40;
+  var ULTRA_DURATION_MS = 120000;
+  var DIG_GARBAGE_ROWS = 10;
+  var GARBAGE_CELL = 'G';
+  var GARBAGE_COLOR = {
+    fill: '#64748b',
+    light: '#cbd5e1',
+    dark: '#334155',
+    glow: 'rgba(148, 163, 184, 0.45)'
+  };
 
   var DEFAULT_STATE = {
     bestScore: 0,
@@ -1282,6 +1322,19 @@ body {
     bestTimeMs: null,
     bestScore: 0,
     completedRuns: 0
+  };
+
+  var DEFAULT_MODES_STATE = {
+    ultra: {
+      bestScore: 0,
+      bestLines: 0,
+      completedRuns: 0
+    },
+    dig: {
+      bestTimeMs: null,
+      bestScore: 0,
+      completedRuns: 0
+    }
   };
 
   function isFiniteInteger(n) {
@@ -1377,11 +1430,17 @@ body {
     HARD_DROP_POINTS: HARD_DROP_POINTS,
     STORAGE_KEY: STORAGE_KEY,
     SPRINT_STORAGE_KEY: SPRINT_STORAGE_KEY,
+    MODES_STORAGE_KEY: MODES_STORAGE_KEY,
     CACHE_NAME: CACHE_NAME,
     GAME_MODES: GAME_MODES,
     SPRINT_TARGET_LINES: SPRINT_TARGET_LINES,
+    ULTRA_DURATION_MS: ULTRA_DURATION_MS,
+    DIG_GARBAGE_ROWS: DIG_GARBAGE_ROWS,
+    GARBAGE_CELL: GARBAGE_CELL,
+    GARBAGE_COLOR: GARBAGE_COLOR,
     DEFAULT_STATE: DEFAULT_STATE,
     DEFAULT_SPRINT_STATE: DEFAULT_SPRINT_STATE,
+    DEFAULT_MODES_STATE: DEFAULT_MODES_STATE,
     getWallKicks: getWallKicks,
     getGravityMs: getGravityMs,
     getSoftDropMs: getSoftDropMs
@@ -1774,7 +1833,7 @@ body {
         } else if (ev.type === 'hardDrop') {
           hasHardDrop = true;
           playSfx('hardDrop');
-        } else if (ev.type === 'sprintComplete') {
+        } else if (ev.type === 'sprintComplete' || ev.type === 'ultraComplete' || ev.type === 'digComplete') {
           hasVictory = true;
           playSfx('victory');
         }
@@ -1785,7 +1844,7 @@ body {
           playSfx('move');
         } else if (ev.type === 'rotate') {
           playSfx('rotate');
-        } else if (ev.type === 'hold') {
+        } else if (ev.type === 'hold' || ev.type === 'zenReset') {
           playSfx('hold');
         } else if (ev.type === 'softDrop') {
           playSfx('softDrop');
@@ -1911,8 +1970,17 @@ body {
   var COMBO_BASE = Constants.COMBO_BASE;
   var SOFT_DROP_POINTS = Constants.SOFT_DROP_POINTS;
   var HARD_DROP_POINTS = Constants.HARD_DROP_POINTS;
-  var GAME_MODES = Constants.GAME_MODES || { MARATHON: 'marathon', SPRINT: 'sprint' };
+  var GAME_MODES = Constants.GAME_MODES || {
+    MARATHON: 'marathon',
+    SPRINT: 'sprint',
+    ULTRA: 'ultra',
+    ZEN: 'zen',
+    DIG: 'dig'
+  };
   var SPRINT_TARGET_LINES = Constants.SPRINT_TARGET_LINES || 40;
+  var ULTRA_DURATION_MS = Constants.ULTRA_DURATION_MS || 120000;
+  var DIG_GARBAGE_ROWS = Constants.DIG_GARBAGE_ROWS || 10;
+  var GARBAGE_CELL = Constants.GARBAGE_CELL || 'G';
 
   function createEmptyBoard() {
     var board = [];
@@ -1960,6 +2028,8 @@ body {
     var status = 'menu';
     var mode = GAME_MODES.MARATHON;
     var targetLines = null;
+    var ultraDurationMs = null;
+    var digGarbageTarget = null;
     var elapsedMs = 0;
     var gameOverReason = null;
     var board = createEmptyBoard();
@@ -2040,7 +2110,11 @@ body {
     }
 
     function normalizeMode(rawMode) {
-      return rawMode === GAME_MODES.SPRINT ? GAME_MODES.SPRINT : GAME_MODES.MARATHON;
+      if (rawMode === GAME_MODES.SPRINT) return GAME_MODES.SPRINT;
+      if (rawMode === GAME_MODES.ULTRA) return GAME_MODES.ULTRA;
+      if (rawMode === GAME_MODES.ZEN) return GAME_MODES.ZEN;
+      if (rawMode === GAME_MODES.DIG) return GAME_MODES.DIG;
+      return GAME_MODES.MARATHON;
     }
 
     function normalizeTargetLines(rawTarget, activeMode) {
@@ -2054,14 +2128,75 @@ body {
       return SPRINT_TARGET_LINES;
     }
 
+    function normalizeDurationMs(rawDuration, activeMode) {
+      if (activeMode !== GAME_MODES.ULTRA) {
+        return null;
+      }
+      var n = Math.floor(Number(rawDuration));
+      if (isFinite(n) && n >= 1000) {
+        return n;
+      }
+      return ULTRA_DURATION_MS;
+    }
+
+    function normalizeGarbageRows(rawRows, activeMode) {
+      if (activeMode !== GAME_MODES.DIG) {
+        return null;
+      }
+      var n = Math.floor(Number(rawRows));
+      if (isFinite(n) && n >= 1) {
+        return Math.min(16, n);
+      }
+      return DIG_GARBAGE_ROWS;
+    }
+
+    function seedDigGarbage(rowCount) {
+      var r, c, hole;
+      var prevHole = -1;
+      for (r = TOTAL_ROWS - rowCount; r < TOTAL_ROWS; r++) {
+        hole = Math.floor(rng() * COLS);
+        if (hole < 0) hole = 0;
+        if (hole >= COLS) hole = COLS - 1;
+        if (COLS > 1 && hole === prevHole) {
+          hole = (hole + 1 + Math.floor(rng() * (COLS - 1))) % COLS;
+        }
+        prevHole = hole;
+        for (c = 0; c < COLS; c++) {
+          board[r][c] = c === hole ? null : GARBAGE_CELL;
+        }
+      }
+    }
+
+    function countGarbageRows() {
+      var count = 0;
+      var r, c;
+      for (r = 0; r < TOTAL_ROWS; r++) {
+        for (c = 0; c < COLS; c++) {
+          if (board[r][c] === GARBAGE_CELL) {
+            count += 1;
+            break;
+          }
+        }
+      }
+      return count;
+    }
+
+    function resetZenBoard(events) {
+      board = createEmptyBoard();
+      combo = -1;
+      backToBack = false;
+      events.push({ type: 'zenReset' });
+    }
+
     function triggerGameOver(reason, events) {
       status = 'gameover';
       gameOverReason = reason;
       softDropActive = false;
+      var isVictory = reason === 'sprint_complete' || reason === 'ultra_complete' || reason === 'dig_complete';
       events.push({
         type: 'gameOver',
         reason: reason,
-        victory: reason === 'sprint_complete',
+        victory: isVictory,
         mode: mode,
         timeMs: elapsedMs,
         score: score,
@@ -2077,15 +2212,19 @@ body {
       var row = spawn.row;
 
       if (collides(type, rot, col, row)) {
-        activePiece = {
-          type: type,
-          rot: rot,
-          col: col,
-          row: row,
-          matrix: SHAPES[type][rot]
-        };
-        triggerGameOver('block_out', events);
-        return false;
+        if (mode === GAME_MODES.ZEN) {
+          resetZenBoard(events);
+        } else {
+          activePiece = {
+            type: type,
+            rot: rot,
+            col: col,
+            row: row,
+            matrix: SHAPES[type][rot]
+          };
+          triggerGameOver('block_out', events);
+          return false;
+        }
       }
 
       if (!collides(type, rot, col, row + 1)) {
@@ -2158,6 +2297,13 @@ body {
       });
 
       if (allInBuffer) {
+        if (mode === GAME_MODES.ZEN) {
+          resetZenBoard(events);
+          canHold = true;
+          activePiece = null;
+          spawnNextFromQueue(events);
+          return;
+        }
         activePiece = null;
         triggerGameOver('lock_out', events);
         return;
@@ -2249,6 +2395,22 @@ body {
         return;
       }
 
+      if (mode === GAME_MODES.DIG && countGarbageRows() === 0) {
+        canHold = false;
+        activePiece = null;
+        events.push({
+          type: 'digComplete',
+          mode: mode,
+          timeMs: elapsedMs,
+          lines: lines,
+          garbageTarget: digGarbageTarget,
+          score: score,
+          level: level
+        });
+        triggerGameOver('dig_complete', events);
+        return;
+      }
+
       canHold = true;
       activePiece = null;
       spawnNextFromQueue(events);
@@ -2270,6 +2432,8 @@ body {
       var sOpts = startOptions && typeof startOptions === 'object' ? startOptions : {};
       mode = normalizeMode(sOpts.mode);
       targetLines = normalizeTargetLines(sOpts.targetLines, mode);
+      ultraDurationMs = normalizeDurationMs(sOpts.durationMs, mode);
+      digGarbageTarget = normalizeGarbageRows(sOpts.garbageRows, mode);
       elapsedMs = 0;
       startLevel = clampStartLevel(initialLevel !== undefined ? initialLevel : MIN_START_LEVEL);
       level = startLevel;
@@ -2282,6 +2446,9 @@ body {
       gameOverReason = null;
       softDropActive = false;
       board = createEmptyBoard();
+      if (mode === GAME_MODES.DIG && digGarbageTarget !== null) {
+        seedDigGarbage(digGarbageTarget);
+      }
       bag = [];
       nextQueue = [];
       status = 'playing';
@@ -2343,6 +2510,12 @@ body {
       }
 
       var remaining = dtMs;
+      if (mode === GAME_MODES.ULTRA && ultraDurationMs !== null) {
+        var timeLeft = Math.max(0, ultraDurationMs - elapsedMs);
+        if (remaining > timeLeft) {
+          remaining = timeLeft;
+        }
+      }
       var startRemaining = remaining;
       var softDropCells = 0;
 
@@ -2389,6 +2562,21 @@ body {
 
       if (softDropCells > 0) {
         events.push({ type: 'softDrop', cells: softDropCells });
+      }
+
+      if (status === 'playing' && mode === GAME_MODES.ULTRA && ultraDurationMs !== null && elapsedMs >= ultraDurationMs) {
+        canHold = false;
+        activePiece = null;
+        events.push({
+          type: 'ultraComplete',
+          mode: mode,
+          timeMs: elapsedMs,
+          durationMs: ultraDurationMs,
+          score: score,
+          level: level,
+          lines: lines
+        });
+        triggerGameOver('ultra_complete', events);
       }
 
       return { events: events };
@@ -2545,7 +2733,10 @@ body {
         mode: mode,
         targetLines: targetLines,
         elapsedMs: elapsedMs,
+        timeRemainingMs: mode === GAME_MODES.ULTRA && ultraDurationMs !== null ? Math.max(0, ultraDurationMs - elapsedMs) : null,
         linesRemaining: targetLines !== null ? Math.max(0, targetLines - lines) : null,
+        garbageRemaining: mode === GAME_MODES.DIG ? countGarbageRows() : null,
+        garbageTarget: mode === GAME_MODES.DIG ? digGarbageTarget : null,
         gameOverReason: gameOverReason,
         board: cloneBoard(board),
         activePiece: activePiece ? {
@@ -2620,6 +2811,13 @@ body {
   var BUFFER_ROWS = Constants.BUFFER_ROWS;
   var SHAPES = Constants.SHAPES;
   var COLORS = Constants.COLORS;
+  var GARBAGE_CELL = Constants.GARBAGE_CELL || 'G';
+  var GARBAGE_COLOR = Constants.GARBAGE_COLOR || {
+    fill: '#64748b',
+    light: '#cbd5e1',
+    dark: '#334155',
+    glow: 'rgba(148, 163, 184, 0.45)'
+  };
   var MAX_PARTICLES = 120;
 
   function drawBeveledBlock(ctx, x, y, size, colorObj, alpha, pulseRatio) {
@@ -2856,6 +3054,12 @@ body {
           addCallout('¡NIVEL ' + ev.level + '!', '#4ade80');
         } else if (ev.type === 'sprintComplete') {
           addCallout('¡40 LÍNEAS!', '#4ade80');
+        } else if (ev.type === 'ultraComplete') {
+          addCallout('¡TIEMPO!', '#facc15');
+        } else if (ev.type === 'digComplete') {
+          addCallout('¡EXCAVADO!', '#4ade80');
+        } else if (ev.type === 'zenReset') {
+          addCallout('¡ZEN RESET!', '#c084fc');
         }
       }
     }
@@ -2952,8 +3156,9 @@ body {
           var visRow = r - BUFFER_ROWS;
           for (c = 0; c < COLS; c++) {
             var cellType = snapshot.board[r][c];
-            if (cellType && COLORS[cellType]) {
-              drawBeveledBlock(ctx, c * cellSize, visRow * cellSize, cellSize, COLORS[cellType], 1, 0);
+            var cellColor = cellType === GARBAGE_CELL ? GARBAGE_COLOR : (cellType ? COLORS[cellType] : null);
+            if (cellColor) {
+              drawBeveledBlock(ctx, c * cellSize, visRow * cellSize, cellSize, cellColor, 1, 0);
             }
           }
         }
@@ -3849,8 +4054,17 @@ body {
 
   var STORAGE_KEY = Constants ? Constants.STORAGE_KEY : 'tetris_clasico_v1';
   var SPRINT_STORAGE_KEY = Constants ? Constants.SPRINT_STORAGE_KEY : 'tetris_clasico_sprint_v1';
-  var GAME_MODES = Constants && Constants.GAME_MODES ? Constants.GAME_MODES : { MARATHON: 'marathon', SPRINT: 'sprint' };
+  var MODES_STORAGE_KEY = Constants ? Constants.MODES_STORAGE_KEY : 'tetris_clasico_modes_v1';
+  var GAME_MODES = Constants && Constants.GAME_MODES ? Constants.GAME_MODES : {
+    MARATHON: 'marathon',
+    SPRINT: 'sprint',
+    ULTRA: 'ultra',
+    ZEN: 'zen',
+    DIG: 'dig'
+  };
   var SPRINT_TARGET_LINES = Constants ? Constants.SPRINT_TARGET_LINES : 40;
+  var ULTRA_DURATION_MS = Constants ? Constants.ULTRA_DURATION_MS : 120000;
+  var DIG_GARBAGE_ROWS = Constants ? Constants.DIG_GARBAGE_ROWS : 10;
   var DEFAULT_STATE = Constants ? Constants.DEFAULT_STATE : {
     bestScore: 0,
     bestLevel: 0,
@@ -3865,9 +4079,14 @@ body {
     bestScore: 0,
     completedRuns: 0
   };
+  var DEFAULT_MODES_STATE = Constants && Constants.DEFAULT_MODES_STATE ? Constants.DEFAULT_MODES_STATE : {
+    ultra: { bestScore: 0, bestLines: 0, completedRuns: 0 },
+    dig: { bestTimeMs: null, bestScore: 0, completedRuns: 0 }
+  };
 
   var memoryFallbackState = null;
   var memoryFallbackSprintState = null;
+  var memoryFallbackModesState = null;
 
   function formatTimeMs(ms) {
     var safeMs = typeof ms === 'number' && isFinite(ms) && ms > 0 ? ms : 0;
@@ -4029,6 +4248,80 @@ body {
     return merged;
   }
 
+  function cloneDefaultModesState() {
+    return {
+      ultra: { bestScore: 0, bestLines: 0, completedRuns: 0 },
+      dig: { bestTimeMs: null, bestScore: 0, completedRuns: 0 }
+    };
+  }
+
+  function sanitizeModesState(raw) {
+    var base = cloneDefaultModesState();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return base;
+    }
+    if (raw.ultra && typeof raw.ultra === 'object' && !Array.isArray(raw.ultra)) {
+      base.ultra.bestScore = sanitizeInt(raw.ultra.bestScore, 0, null, 0);
+      base.ultra.bestLines = sanitizeInt(raw.ultra.bestLines, 0, null, 0);
+      base.ultra.completedRuns = sanitizeInt(raw.ultra.completedRuns, 0, null, 0);
+    }
+    if (raw.dig && typeof raw.dig === 'object' && !Array.isArray(raw.dig)) {
+      if (typeof raw.dig.bestTimeMs === 'number' && isFinite(raw.dig.bestTimeMs) && raw.dig.bestTimeMs > 0) {
+        base.dig.bestTimeMs = Math.round(raw.dig.bestTimeMs);
+      }
+      base.dig.bestScore = sanitizeInt(raw.dig.bestScore, 0, null, 0);
+      base.dig.completedRuns = sanitizeInt(raw.dig.completedRuns, 0, null, 0);
+    }
+    return base;
+  }
+
+  function loadModesState(storageObj) {
+    try {
+      var store = storageObj !== undefined ? storageObj : (typeof window !== 'undefined' ? window.localStorage : null);
+      if (!store || typeof store.getItem !== 'function') {
+        return memoryFallbackModesState ? sanitizeModesState(memoryFallbackModesState) : cloneDefaultModesState();
+      }
+      var rawText = store.getItem(MODES_STORAGE_KEY);
+      if (!rawText) {
+        return memoryFallbackModesState ? sanitizeModesState(memoryFallbackModesState) : cloneDefaultModesState();
+      }
+      var parsed = JSON.parse(rawText);
+      var clean = sanitizeModesState(parsed);
+      memoryFallbackModesState = clean;
+      return clean;
+    } catch (err) {
+      return memoryFallbackModesState ? sanitizeModesState(memoryFallbackModesState) : cloneDefaultModesState();
+    }
+  }
+
+  function saveModesState(partialState, storageObj) {
+    var current = loadModesState(storageObj);
+    var pUltra = partialState && partialState.ultra ? partialState.ultra : {};
+    var pDig = partialState && partialState.dig ? partialState.dig : {};
+    var merged = sanitizeModesState({
+      ultra: {
+        bestScore: pUltra.bestScore !== undefined ? pUltra.bestScore : current.ultra.bestScore,
+        bestLines: pUltra.bestLines !== undefined ? pUltra.bestLines : current.ultra.bestLines,
+        completedRuns: pUltra.completedRuns !== undefined ? pUltra.completedRuns : current.ultra.completedRuns
+      },
+      dig: {
+        bestTimeMs: pDig.bestTimeMs !== undefined ? pDig.bestTimeMs : current.dig.bestTimeMs,
+        bestScore: pDig.bestScore !== undefined ? pDig.bestScore : current.dig.bestScore,
+        completedRuns: pDig.completedRuns !== undefined ? pDig.completedRuns : current.dig.completedRuns
+      }
+    });
+    memoryFallbackModesState = merged;
+    try {
+      var store = storageObj !== undefined ? storageObj : (typeof window !== 'undefined' ? window.localStorage : null);
+      if (store && typeof store.setItem === 'function') {
+        store.setItem(MODES_STORAGE_KEY, JSON.stringify(merged));
+      }
+    } catch (err) {
+      // Fallback safely to in-memory state
+    }
+    return merged;
+  }
+
   function registerPwaIfHttp() {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
       return;
@@ -4065,6 +4358,7 @@ body {
 
     var state = loadState();
     var sprintState = loadSprintState();
+    var modesState = loadModesState();
     var selectedMode = GAME_MODES.MARATHON;
     var settingsOpen = false;
     var lastStatus = 'menu';
@@ -4081,12 +4375,17 @@ body {
       levelValue: document.getElementById('level-value'),
       linesValue: document.getElementById('lines-value'),
       linesTargetSuffix: document.getElementById('lines-target-suffix'),
+      garbageRow: document.getElementById('garbage-row'),
+      garbageValue: document.getElementById('garbage-value'),
+      garbageTargetSuffix: document.getElementById('garbage-target-suffix'),
       timeRow: document.getElementById('time-row'),
       timeValue: document.getElementById('time-value'),
       bestScoreValue: document.getElementById('best-score-value'),
       bestLevelValue: document.getElementById('best-level-value'),
       bestLinesValue: document.getElementById('best-lines-value'),
       bestSprintTimeValue: document.getElementById('best-sprint-time-value'),
+      bestUltraScoreValue: document.getElementById('best-ultra-score-value'),
+      bestDigTimeValue: document.getElementById('best-dig-time-value'),
       btnPause: document.getElementById('btn-pause'),
       btnSettings: document.getElementById('btn-settings'),
       btnMusic: document.getElementById('btn-music'),
@@ -4095,6 +4394,9 @@ body {
       overlayStart: document.getElementById('overlay-start'),
       btnModeMarathon: document.getElementById('btn-mode-marathon'),
       btnModeSprint: document.getElementById('btn-mode-sprint'),
+      btnModeUltra: document.getElementById('btn-mode-ultra'),
+      btnModeZen: document.getElementById('btn-mode-zen'),
+      btnModeDig: document.getElementById('btn-mode-dig'),
       startSubtitle: document.getElementById('start-subtitle'),
       pickerLevelLabel: document.getElementById('picker-level-label'),
       btnLevelDown: document.getElementById('btn-level-down'),
@@ -4186,33 +4488,72 @@ body {
           ? formatTimeMs(sprintState.bestTimeMs)
           : '--:--.--';
       }
+      if (el.bestUltraScoreValue) {
+        el.bestUltraScoreValue.textContent = String(modesState.ultra.bestScore);
+      }
+      if (el.bestDigTimeValue) {
+        el.bestDigTimeValue.textContent = modesState.dig.bestTimeMs !== null
+          ? formatTimeMs(modesState.dig.bestTimeMs)
+          : '--:--.--';
+      }
     }
 
+    var MODE_META = {};
+    MODE_META[GAME_MODES.MARATHON] = { subtitle: 'Modo Maratón', picker: 'Nivel inicial', className: '' };
+    MODE_META[GAME_MODES.SPRINT] = { subtitle: 'Sprint · 40 líneas', picker: 'Velocidad fija (nivel)', className: 'mode-sprint' };
+    MODE_META[GAME_MODES.ULTRA] = { subtitle: 'Ultra · 2 minutos', picker: 'Velocidad fija (nivel)', className: 'mode-ultra' };
+    MODE_META[GAME_MODES.ZEN] = { subtitle: 'Modo Zen · Sin Game Over', picker: 'Velocidad fija (nivel)', className: 'mode-zen' };
+    MODE_META[GAME_MODES.DIG] = { subtitle: 'Dig · 10 filas de basura', picker: 'Velocidad fija (nivel)', className: 'mode-dig' };
+
+    var modeButtons = [
+      { btn: el.btnModeMarathon, mode: GAME_MODES.MARATHON },
+      { btn: el.btnModeSprint, mode: GAME_MODES.SPRINT },
+      { btn: el.btnModeUltra, mode: GAME_MODES.ULTRA },
+      { btn: el.btnModeZen, mode: GAME_MODES.ZEN },
+      { btn: el.btnModeDig, mode: GAME_MODES.DIG }
+    ];
+
     function syncModeUI() {
+      var meta = MODE_META[selectedMode] || MODE_META[GAME_MODES.MARATHON];
       var isSprint = selectedMode === GAME_MODES.SPRINT;
+      var isUltra = selectedMode === GAME_MODES.ULTRA;
+      var isDig = selectedMode === GAME_MODES.DIG;
+
       if (el.appShell) {
         el.appShell.classList.toggle('mode-sprint', isSprint);
+        el.appShell.classList.toggle('mode-ultra', isUltra);
+        el.appShell.classList.toggle('mode-zen', selectedMode === GAME_MODES.ZEN);
+        el.appShell.classList.toggle('mode-dig', isDig);
       }
-      if (el.btnModeMarathon) {
-        el.btnModeMarathon.classList.toggle('is-selected', !isSprint);
-        el.btnModeMarathon.setAttribute('aria-pressed', String(!isSprint));
+
+      var idx, item, active;
+      for (idx = 0; idx < modeButtons.length; idx++) {
+        item = modeButtons[idx];
+        if (item.btn) {
+          active = item.mode === selectedMode;
+          item.btn.classList.toggle('is-selected', active);
+          item.btn.setAttribute('aria-pressed', String(active));
+        }
       }
-      if (el.btnModeSprint) {
-        el.btnModeSprint.classList.toggle('is-selected', isSprint);
-        el.btnModeSprint.setAttribute('aria-pressed', String(isSprint));
-      }
-      if (el.startSubtitle) {
-        el.startSubtitle.textContent = isSprint ? 'Sprint · 40 líneas' : 'Modo Maratón';
-      }
-      if (el.pickerLevelLabel) {
-        el.pickerLevelLabel.textContent = isSprint ? 'Velocidad fija (nivel)' : 'Nivel inicial';
-      }
+
+      if (el.startSubtitle) el.startSubtitle.textContent = meta.subtitle;
+      if (el.pickerLevelLabel) el.pickerLevelLabel.textContent = meta.picker;
       if (el.linesTargetSuffix) {
         el.linesTargetSuffix.hidden = !isSprint;
         el.linesTargetSuffix.textContent = '/' + SPRINT_TARGET_LINES;
       }
+      if (el.garbageRow) el.garbageRow.hidden = !isDig;
+      if (el.garbageTargetSuffix) el.garbageTargetSuffix.textContent = '/' + DIG_GARBAGE_ROWS;
       if (el.timeRow) {
-        el.timeRow.hidden = !isSprint;
+        el.timeRow.hidden = !(isSprint || isUltra || isDig);
+      }
+      if (engine.getSnapshot().status === 'menu') {
+        if (el.timeValue) {
+          el.timeValue.textContent = formatTimeMs(isUltra ? ULTRA_DURATION_MS : 0);
+        }
+        if (el.garbageValue && isDig) {
+          el.garbageValue.textContent = String(DIG_GARBAGE_ROWS);
+        }
       }
     }
 
@@ -4233,9 +4574,31 @@ body {
       if (el.scoreValue) el.scoreValue.textContent = String(snap.score);
       if (el.levelValue) el.levelValue.textContent = String(snap.level);
       if (el.linesValue) el.linesValue.textContent = String(snap.lines);
-      if (el.timeValue && snap.mode === GAME_MODES.SPRINT) {
-        el.timeValue.textContent = formatTimeMs(snap.elapsedMs);
+      if (el.garbageValue && snap.mode === GAME_MODES.DIG && snap.garbageRemaining !== null) {
+        el.garbageValue.textContent = String(snap.garbageRemaining);
       }
+      if (el.timeValue) {
+        if (snap.mode === GAME_MODES.ULTRA && snap.timeRemainingMs !== null) {
+          el.timeValue.textContent = formatTimeMs(snap.timeRemainingMs);
+        } else if (snap.mode === GAME_MODES.SPRINT || snap.mode === GAME_MODES.DIG) {
+          el.timeValue.textContent = formatTimeMs(snap.elapsedMs);
+        }
+      }
+    }
+
+    function setGameoverSummary(title, ev, showTime, targetSuffix, isNewRecord) {
+      if (el.gameoverTitle) el.gameoverTitle.textContent = title;
+      if (el.finalScoreValue) el.finalScoreValue.textContent = String(ev.score);
+      if (el.finalLevelValue) el.finalLevelValue.textContent = String(ev.level);
+      if (el.finalLinesValue) el.finalLinesValue.textContent = String(ev.lines);
+      if (el.finalLinesTarget) {
+        el.finalLinesTarget.hidden = !targetSuffix;
+        if (targetSuffix) el.finalLinesTarget.textContent = targetSuffix;
+      }
+      if (el.finalTimeItem) el.finalTimeItem.hidden = !showTime;
+      if (el.finalTimeValue && showTime) el.finalTimeValue.textContent = formatTimeMs(ev.timeMs);
+      if (el.gameoverSummaryStats) el.gameoverSummaryStats.classList.toggle('has-time', Boolean(showTime));
+      if (el.gameoverRecordBadge) el.gameoverRecordBadge.hidden = !isNewRecord;
     }
 
     function processEvents(events) {
@@ -4249,10 +4612,10 @@ body {
       for (i = 0; i < events.length; i++) {
         ev = events[i];
         if (ev.type === 'gameOver') {
+          var won = Boolean(ev.victory);
           if (ev.mode === GAME_MODES.SPRINT) {
-            var isSprintWin = Boolean(ev.victory);
-            var isNewSprintRecord = isSprintWin && (sprintState.bestTimeMs === null || ev.timeMs < sprintState.bestTimeMs);
-            if (isSprintWin) {
+            var isNewSprintRecord = won && (sprintState.bestTimeMs === null || ev.timeMs < sprintState.bestTimeMs);
+            if (won) {
               sprintState = saveSprintState({
                 bestTimeMs: isNewSprintRecord ? Math.max(1, Math.round(ev.timeMs)) : sprintState.bestTimeMs,
                 bestScore: Math.max(sprintState.bestScore, ev.score),
@@ -4260,20 +4623,33 @@ body {
               });
               syncRecordsUI();
             }
-            if (el.gameoverTitle) {
-              el.gameoverTitle.textContent = isSprintWin ? '¡SPRINT COMPLETADO!' : 'FIN DE LA PARTIDA';
+            setGameoverSummary(won ? '¡SPRINT COMPLETADO!' : 'FIN DE LA PARTIDA', ev, true, '/' + SPRINT_TARGET_LINES, isNewSprintRecord);
+          } else if (ev.mode === GAME_MODES.ULTRA) {
+            var isNewUltraRecord = won && ev.score > modesState.ultra.bestScore && ev.score > 0;
+            if (won) {
+              modesState = saveModesState({
+                ultra: {
+                  bestScore: Math.max(modesState.ultra.bestScore, ev.score),
+                  bestLines: Math.max(modesState.ultra.bestLines, ev.lines),
+                  completedRuns: modesState.ultra.completedRuns + 1
+                }
+              });
+              syncRecordsUI();
             }
-            if (el.finalScoreValue) el.finalScoreValue.textContent = String(ev.score);
-            if (el.finalLevelValue) el.finalLevelValue.textContent = String(ev.level);
-            if (el.finalLinesValue) el.finalLinesValue.textContent = String(ev.lines);
-            if (el.finalLinesTarget) {
-              el.finalLinesTarget.hidden = false;
-              el.finalLinesTarget.textContent = '/' + SPRINT_TARGET_LINES;
+            setGameoverSummary(won ? '¡ULTRA COMPLETADO!' : 'FIN DE LA PARTIDA', ev, true, null, isNewUltraRecord);
+          } else if (ev.mode === GAME_MODES.DIG) {
+            var isNewDigRecord = won && (modesState.dig.bestTimeMs === null || ev.timeMs < modesState.dig.bestTimeMs);
+            if (won) {
+              modesState = saveModesState({
+                dig: {
+                  bestTimeMs: isNewDigRecord ? Math.max(1, Math.round(ev.timeMs)) : modesState.dig.bestTimeMs,
+                  bestScore: Math.max(modesState.dig.bestScore, ev.score),
+                  completedRuns: modesState.dig.completedRuns + 1
+                }
+              });
+              syncRecordsUI();
             }
-            if (el.finalTimeItem) el.finalTimeItem.hidden = false;
-            if (el.finalTimeValue) el.finalTimeValue.textContent = formatTimeMs(ev.timeMs);
-            if (el.gameoverSummaryStats) el.gameoverSummaryStats.classList.add('has-time');
-            if (el.gameoverRecordBadge) el.gameoverRecordBadge.hidden = !isNewSprintRecord;
+            setGameoverSummary(won ? '¡EXCAVACIÓN COMPLETA!' : 'FIN DE LA PARTIDA', ev, true, null, isNewDigRecord);
           } else {
             var isNewRecord = ev.score > state.bestScore && ev.score > 0;
             state = saveState({
@@ -4282,14 +4658,7 @@ body {
               bestLines: Math.max(state.bestLines, ev.lines)
             });
             syncRecordsUI();
-            if (el.gameoverTitle) el.gameoverTitle.textContent = 'FIN DE LA PARTIDA';
-            if (el.finalScoreValue) el.finalScoreValue.textContent = String(ev.score);
-            if (el.finalLevelValue) el.finalLevelValue.textContent = String(ev.level);
-            if (el.finalLinesValue) el.finalLinesValue.textContent = String(ev.lines);
-            if (el.finalLinesTarget) el.finalLinesTarget.hidden = true;
-            if (el.finalTimeItem) el.finalTimeItem.hidden = true;
-            if (el.gameoverSummaryStats) el.gameoverSummaryStats.classList.remove('has-time');
-            if (el.gameoverRecordBadge) el.gameoverRecordBadge.hidden = !isNewRecord;
+            setGameoverSummary('FIN DE LA PARTIDA', ev, false, null, isNewRecord);
           }
         }
       }
@@ -4459,17 +4828,20 @@ body {
     });
 
     function selectMode(nextMode) {
-      selectedMode = nextMode === GAME_MODES.SPRINT ? GAME_MODES.SPRINT : GAME_MODES.MARATHON;
+      selectedMode = MODE_META[nextMode] ? nextMode : GAME_MODES.MARATHON;
       syncModeUI();
     }
 
-    bindButton(el.btnModeMarathon, function () {
-      selectMode(GAME_MODES.MARATHON);
-    });
-
-    bindButton(el.btnModeSprint, function () {
-      selectMode(GAME_MODES.SPRINT);
-    });
+    (function bindModeButtons() {
+      var i;
+      for (i = 0; i < modeButtons.length; i++) {
+        (function (entry) {
+          bindButton(entry.btn, function () {
+            selectMode(entry.mode);
+          });
+        })(modeButtons[i]);
+      }
+    })();
 
     function toggleMusic() {
       var next = !audio.isMusicEnabled();
@@ -4591,8 +4963,10 @@ body {
   var api = {
     STORAGE_KEY: STORAGE_KEY,
     SPRINT_STORAGE_KEY: SPRINT_STORAGE_KEY,
+    MODES_STORAGE_KEY: MODES_STORAGE_KEY,
     DEFAULT_STATE: DEFAULT_STATE,
     DEFAULT_SPRINT_STATE: DEFAULT_SPRINT_STATE,
+    DEFAULT_MODES_STATE: DEFAULT_MODES_STATE,
     formatTimeMs: formatTimeMs,
     sanitizeState: sanitizeState,
     loadState: loadState,
@@ -4600,6 +4974,9 @@ body {
     sanitizeSprintState: sanitizeSprintState,
     loadSprintState: loadSprintState,
     saveSprintState: saveSprintState,
+    sanitizeModesState: sanitizeModesState,
+    loadModesState: loadModesState,
+    saveModesState: saveModesState,
     bootApp: bootApp
   };
 

@@ -25,8 +25,17 @@
   var COMBO_BASE = Constants.COMBO_BASE;
   var SOFT_DROP_POINTS = Constants.SOFT_DROP_POINTS;
   var HARD_DROP_POINTS = Constants.HARD_DROP_POINTS;
-  var GAME_MODES = Constants.GAME_MODES || { MARATHON: 'marathon', SPRINT: 'sprint' };
+  var GAME_MODES = Constants.GAME_MODES || {
+    MARATHON: 'marathon',
+    SPRINT: 'sprint',
+    ULTRA: 'ultra',
+    ZEN: 'zen',
+    DIG: 'dig'
+  };
   var SPRINT_TARGET_LINES = Constants.SPRINT_TARGET_LINES || 40;
+  var ULTRA_DURATION_MS = Constants.ULTRA_DURATION_MS || 120000;
+  var DIG_GARBAGE_ROWS = Constants.DIG_GARBAGE_ROWS || 10;
+  var GARBAGE_CELL = Constants.GARBAGE_CELL || 'G';
 
   function createEmptyBoard() {
     var board = [];
@@ -74,6 +83,8 @@
     var status = 'menu';
     var mode = GAME_MODES.MARATHON;
     var targetLines = null;
+    var ultraDurationMs = null;
+    var digGarbageTarget = null;
     var elapsedMs = 0;
     var gameOverReason = null;
     var board = createEmptyBoard();
@@ -154,7 +165,11 @@
     }
 
     function normalizeMode(rawMode) {
-      return rawMode === GAME_MODES.SPRINT ? GAME_MODES.SPRINT : GAME_MODES.MARATHON;
+      if (rawMode === GAME_MODES.SPRINT) return GAME_MODES.SPRINT;
+      if (rawMode === GAME_MODES.ULTRA) return GAME_MODES.ULTRA;
+      if (rawMode === GAME_MODES.ZEN) return GAME_MODES.ZEN;
+      if (rawMode === GAME_MODES.DIG) return GAME_MODES.DIG;
+      return GAME_MODES.MARATHON;
     }
 
     function normalizeTargetLines(rawTarget, activeMode) {
@@ -168,14 +183,75 @@
       return SPRINT_TARGET_LINES;
     }
 
+    function normalizeDurationMs(rawDuration, activeMode) {
+      if (activeMode !== GAME_MODES.ULTRA) {
+        return null;
+      }
+      var n = Math.floor(Number(rawDuration));
+      if (isFinite(n) && n >= 1000) {
+        return n;
+      }
+      return ULTRA_DURATION_MS;
+    }
+
+    function normalizeGarbageRows(rawRows, activeMode) {
+      if (activeMode !== GAME_MODES.DIG) {
+        return null;
+      }
+      var n = Math.floor(Number(rawRows));
+      if (isFinite(n) && n >= 1) {
+        return Math.min(16, n);
+      }
+      return DIG_GARBAGE_ROWS;
+    }
+
+    function seedDigGarbage(rowCount) {
+      var r, c, hole;
+      var prevHole = -1;
+      for (r = TOTAL_ROWS - rowCount; r < TOTAL_ROWS; r++) {
+        hole = Math.floor(rng() * COLS);
+        if (hole < 0) hole = 0;
+        if (hole >= COLS) hole = COLS - 1;
+        if (COLS > 1 && hole === prevHole) {
+          hole = (hole + 1 + Math.floor(rng() * (COLS - 1))) % COLS;
+        }
+        prevHole = hole;
+        for (c = 0; c < COLS; c++) {
+          board[r][c] = c === hole ? null : GARBAGE_CELL;
+        }
+      }
+    }
+
+    function countGarbageRows() {
+      var count = 0;
+      var r, c;
+      for (r = 0; r < TOTAL_ROWS; r++) {
+        for (c = 0; c < COLS; c++) {
+          if (board[r][c] === GARBAGE_CELL) {
+            count += 1;
+            break;
+          }
+        }
+      }
+      return count;
+    }
+
+    function resetZenBoard(events) {
+      board = createEmptyBoard();
+      combo = -1;
+      backToBack = false;
+      events.push({ type: 'zenReset' });
+    }
+
     function triggerGameOver(reason, events) {
       status = 'gameover';
       gameOverReason = reason;
       softDropActive = false;
+      var isVictory = reason === 'sprint_complete' || reason === 'ultra_complete' || reason === 'dig_complete';
       events.push({
         type: 'gameOver',
         reason: reason,
-        victory: reason === 'sprint_complete',
+        victory: isVictory,
         mode: mode,
         timeMs: elapsedMs,
         score: score,
@@ -191,15 +267,19 @@
       var row = spawn.row;
 
       if (collides(type, rot, col, row)) {
-        activePiece = {
-          type: type,
-          rot: rot,
-          col: col,
-          row: row,
-          matrix: SHAPES[type][rot]
-        };
-        triggerGameOver('block_out', events);
-        return false;
+        if (mode === GAME_MODES.ZEN) {
+          resetZenBoard(events);
+        } else {
+          activePiece = {
+            type: type,
+            rot: rot,
+            col: col,
+            row: row,
+            matrix: SHAPES[type][rot]
+          };
+          triggerGameOver('block_out', events);
+          return false;
+        }
       }
 
       if (!collides(type, rot, col, row + 1)) {
@@ -272,6 +352,13 @@
       });
 
       if (allInBuffer) {
+        if (mode === GAME_MODES.ZEN) {
+          resetZenBoard(events);
+          canHold = true;
+          activePiece = null;
+          spawnNextFromQueue(events);
+          return;
+        }
         activePiece = null;
         triggerGameOver('lock_out', events);
         return;
@@ -363,6 +450,22 @@
         return;
       }
 
+      if (mode === GAME_MODES.DIG && countGarbageRows() === 0) {
+        canHold = false;
+        activePiece = null;
+        events.push({
+          type: 'digComplete',
+          mode: mode,
+          timeMs: elapsedMs,
+          lines: lines,
+          garbageTarget: digGarbageTarget,
+          score: score,
+          level: level
+        });
+        triggerGameOver('dig_complete', events);
+        return;
+      }
+
       canHold = true;
       activePiece = null;
       spawnNextFromQueue(events);
@@ -384,6 +487,8 @@
       var sOpts = startOptions && typeof startOptions === 'object' ? startOptions : {};
       mode = normalizeMode(sOpts.mode);
       targetLines = normalizeTargetLines(sOpts.targetLines, mode);
+      ultraDurationMs = normalizeDurationMs(sOpts.durationMs, mode);
+      digGarbageTarget = normalizeGarbageRows(sOpts.garbageRows, mode);
       elapsedMs = 0;
       startLevel = clampStartLevel(initialLevel !== undefined ? initialLevel : MIN_START_LEVEL);
       level = startLevel;
@@ -396,6 +501,9 @@
       gameOverReason = null;
       softDropActive = false;
       board = createEmptyBoard();
+      if (mode === GAME_MODES.DIG && digGarbageTarget !== null) {
+        seedDigGarbage(digGarbageTarget);
+      }
       bag = [];
       nextQueue = [];
       status = 'playing';
@@ -457,6 +565,12 @@
       }
 
       var remaining = dtMs;
+      if (mode === GAME_MODES.ULTRA && ultraDurationMs !== null) {
+        var timeLeft = Math.max(0, ultraDurationMs - elapsedMs);
+        if (remaining > timeLeft) {
+          remaining = timeLeft;
+        }
+      }
       var startRemaining = remaining;
       var softDropCells = 0;
 
@@ -503,6 +617,21 @@
 
       if (softDropCells > 0) {
         events.push({ type: 'softDrop', cells: softDropCells });
+      }
+
+      if (status === 'playing' && mode === GAME_MODES.ULTRA && ultraDurationMs !== null && elapsedMs >= ultraDurationMs) {
+        canHold = false;
+        activePiece = null;
+        events.push({
+          type: 'ultraComplete',
+          mode: mode,
+          timeMs: elapsedMs,
+          durationMs: ultraDurationMs,
+          score: score,
+          level: level,
+          lines: lines
+        });
+        triggerGameOver('ultra_complete', events);
       }
 
       return { events: events };
@@ -659,7 +788,10 @@
         mode: mode,
         targetLines: targetLines,
         elapsedMs: elapsedMs,
+        timeRemainingMs: mode === GAME_MODES.ULTRA && ultraDurationMs !== null ? Math.max(0, ultraDurationMs - elapsedMs) : null,
         linesRemaining: targetLines !== null ? Math.max(0, targetLines - lines) : null,
+        garbageRemaining: mode === GAME_MODES.DIG ? countGarbageRows() : null,
+        garbageTarget: mode === GAME_MODES.DIG ? digGarbageTarget : null,
         gameOverReason: gameOverReason,
         board: cloneBoard(board),
         activePiece: activePiece ? {

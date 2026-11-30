@@ -53,11 +53,15 @@ describe('Tetris.Renderer', () => {
       { type: 'hardDrop', piece: 'I', col: 3, width: 4, startY: 2, endY: 18, cells: 16 },
       { type: 'lineClear', count: 4, rows: [20, 21, 22, 23], isTetris: true, isBackToBack: true, combo: 1 },
       { type: 'levelUp', level: 2 },
-      { type: 'sprintComplete', timeMs: 42000 }
+      { type: 'sprintComplete', timeMs: 42000 },
+      { type: 'ultraComplete', timeMs: 120000 },
+      { type: 'digComplete', timeMs: 31000 },
+      { type: 'zenReset' }
     ]);
 
     const board = Array.from({ length: 24 }, () => Array(10).fill(null));
     board[23][0] = 'T';
+    board[22][1] = 'G';
     renderer.render({
       status: 'playing',
       board,

@@ -69,4 +69,25 @@ describe('Tetris.Main Storage Persistence', () => {
     assert.equal(saved.completedRuns, 3);
     assert.deepEqual(Main.loadSprintState(mockStorage), saved);
   });
+
+  it('persists Ultra and Dig mode records safely with corrupt recovery', () => {
+    const mockStorage = {
+      data: { [Main.MODES_STORAGE_KEY]: '{broken' },
+      getItem(k) { return this.data[k] || null; },
+      setItem(k, v) { this.data[k] = v; }
+    };
+
+    const recovered = Main.loadModesState(mockStorage);
+    assert.deepEqual(recovered, Main.DEFAULT_MODES_STATE);
+
+    const saved = Main.saveModesState({
+      ultra: { bestScore: 24500, bestLines: 38, completedRuns: 2 },
+      dig: { bestTimeMs: 31200, bestScore: 8400, completedRuns: 1 }
+    }, mockStorage);
+
+    assert.equal(saved.ultra.bestScore, 24500);
+    assert.equal(saved.ultra.bestLines, 38);
+    assert.equal(saved.dig.bestTimeMs, 31200);
+    assert.deepEqual(Main.loadModesState(mockStorage), saved);
+  });
 });

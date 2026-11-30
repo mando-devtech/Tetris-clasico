@@ -13,6 +13,13 @@
   var BUFFER_ROWS = Constants.BUFFER_ROWS;
   var SHAPES = Constants.SHAPES;
   var COLORS = Constants.COLORS;
+  var GARBAGE_CELL = Constants.GARBAGE_CELL || 'G';
+  var GARBAGE_COLOR = Constants.GARBAGE_COLOR || {
+    fill: '#64748b',
+    light: '#cbd5e1',
+    dark: '#334155',
+    glow: 'rgba(148, 163, 184, 0.45)'
+  };
   var MAX_PARTICLES = 120;
 
   function drawBeveledBlock(ctx, x, y, size, colorObj, alpha, pulseRatio) {
@@ -249,6 +256,12 @@
           addCallout('¡NIVEL ' + ev.level + '!', '#4ade80');
         } else if (ev.type === 'sprintComplete') {
           addCallout('¡40 LÍNEAS!', '#4ade80');
+        } else if (ev.type === 'ultraComplete') {
+          addCallout('¡TIEMPO!', '#facc15');
+        } else if (ev.type === 'digComplete') {
+          addCallout('¡EXCAVADO!', '#4ade80');
+        } else if (ev.type === 'zenReset') {
+          addCallout('¡ZEN RESET!', '#c084fc');
         }
       }
     }
@@ -345,8 +358,9 @@
           var visRow = r - BUFFER_ROWS;
           for (c = 0; c < COLS; c++) {
             var cellType = snapshot.board[r][c];
-            if (cellType && COLORS[cellType]) {
-              drawBeveledBlock(ctx, c * cellSize, visRow * cellSize, cellSize, COLORS[cellType], 1, 0);
+            var cellColor = cellType === GARBAGE_CELL ? GARBAGE_COLOR : (cellType ? COLORS[cellType] : null);
+            if (cellColor) {
+              drawBeveledBlock(ctx, c * cellSize, visRow * cellSize, cellSize, cellColor, 1, 0);
             }
           }
         }

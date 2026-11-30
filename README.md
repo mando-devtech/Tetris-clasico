@@ -10,6 +10,9 @@ Aplicación web moderna del clásico **Tetris** en español, construida con **HT
 - **Modos de juego:**
   - **Modo Maratón:** Selector de nivel inicial (`1–15`), subida de nivel cada 10 líneas, bonos *Back-to-Back* y *Combo*, con récords guardados localmente en el navegador.
   - **Sprint 40 Líneas:** Modo contrarreloj para limpiar **40 líneas** en el menor tiempo posible (`MM:SS.cc`), con velocidad fija seleccionable (`1–15`), cronómetro que se pausa automáticamente y registro local de mejor tiempo.
+  - **Ultra (2 Minutos):** Cuenta regresiva de **2:00** para lograr la máxima puntuación posible con velocidad fija y récord local.
+  - **Modo Zen:** Juego relajado e infinito sin Game Over (al alcanzar la parte superior, limpia el tablero conservando tu puntaje y líneas).
+  - **Dig / Excavación:** Empieza con **10 filas de basura** con un hueco por fila y excava hasta limpiarlas todas en el menor tiempo posible (`MM:SS.cc`).
 - **Controles completos:**
   - **Computadora (Teclado):** `← / →` mover, `↓` caída rápida, `↑ / X` rotar derecha, `Z` rotar izquierda, `Espacio` caída instantánea (*Hard Drop*), `C / Shift` guardar (*Hold*), `P / Esc` pausa.
   - **Teléfono celular (Solo gestos):** Arrastrar `← / →` para mover, toque corto para rotar, arrastrar `↓` para caída rápida, deslizar rápido `↓` (*flick*) para caída instantánea y tocar la caja de *Hold* (o deslizar `↑`) para guardar pieza. Incluye **slider de sensibilidad táctil (`1–10`)** en Ajustes.

@@ -37,8 +37,8 @@ tetris-clasico/
 │   ├── input.js                # Tetris.Input
 │   └── main.js                 # Tetris.Main
 └── tests/
-    ├── unit/                   # 6 archivos (45 tests con node --test)
-    └── e2e/                    # Harness + 7 suites (70 tests Playwright)
+    ├── unit/                   # 6 archivos (49 tests con node --test)
+    └── e2e/                    # Harness + 8 suites (76 tests Playwright)
 ```
 
 ---
@@ -75,14 +75,14 @@ Cada módulo JS utiliza una **IIFE** compatible simultáneamente con navegador (
   - `DAS_MS = 160`, `ARR_MS = 35`, `SOFT_DROP_REPEAT_MS = 40`
   - `GAMEPAD_DEADZONE_X = 0.30`, `GAMEPAD_SOFT_DROP_Y = 0.45`
   - `TOUCH_SENSITIVITY_MIN = 1`, `MAX = 10`, `DEFAULT = 5`
-- **Modos y Sprint:** `GAME_MODES = { MARATHON: 'marathon', SPRINT: 'sprint' }`, `SPRINT_TARGET_LINES = 40`, `SPRINT_STORAGE_KEY = 'tetris_clasico_sprint_v1'`, `DEFAULT_SPRINT_STATE = { bestTimeMs: null, bestScore: 0, completedRuns: 0 }`.
+- **Modos y constantes extra:** `GAME_MODES = { MARATHON: 'marathon', SPRINT: 'sprint', ULTRA: 'ultra', ZEN: 'zen', DIG: 'dig' }`, `SPRINT_TARGET_LINES = 40`, `ULTRA_DURATION_MS = 120000`, `DIG_GARBAGE_ROWS = 10`, `GARBAGE_CELL = 'G'`, `GARBAGE_COLOR`, `SPRINT_STORAGE_KEY = 'tetris_clasico_sprint_v1'`, `MODES_STORAGE_KEY = 'tetris_clasico_modes_v1'`.
 - **Curva de gravedad (`getGravityMs(level)`):** fórmula Guideline `((0.8 - (eff - 1) * 0.007) ^ (eff - 1)) * 1000` con `eff` acotado a `1..20`.
 
 ### `js/engine.js` (`Tetris.Engine`)
 - `createEngine({ rng, nextCount })` mantiene todo el estado de partida sin tocar el DOM.
-- `start(initialLevel, { mode, targetLines })` soporta **Maratón** (nivel sube cada 10 líneas) y **Sprint 40 Líneas** (nivel fijo, cronómetro `elapsedMs` congelado en pausa y cierre con `reason = 'sprint_complete'` al alcanzar `targetLines`).
+- `start(initialLevel, { mode, targetLines, durationMs, garbageRows })` soporta **Maratón** (sube nivel cada 10 líneas), **Sprint 40L**, **Ultra 2m** (cuenta regresiva `timeRemainingMs`), **Zen** (limpia tablero sin Game Over con evento `zenReset`) y **Dig** (genera `garbageRows` filas con 1 hueco y cierra con `dig_complete` al limpiarlas).
 - Implementa **7-Bag** (Fisher-Yates), caída por gravedad multi-fila (`while` para niveles >1G), *Extended Placement Lock Delay*, *Hold* (reinicia rotación a `0`), *Hard Drop* (`+2/celda`), *Soft Drop* (`+1/celda`), detección de `block_out` / `lock_out` y puntuación con `Combo` y `Back-to-Back`.
-- Emite eventos estructurados (`move`, `rotate`, `hold`, `softDrop`, `hardDrop`, `lock`, `lineClear`, `levelUp`, `sprintComplete`, `gameOver`) consumidos por `Audio` y `Renderer`.
+- Emite eventos estructurados (`move`, `rotate`, `hold`, `softDrop`, `hardDrop`, `lock`, `lineClear`, `levelUp`, `sprintComplete`, `ultraComplete`, `digComplete`, `zenReset`, `gameOver`) consumidos por `Audio` y `Renderer`.
 
 ### `js/audio.js` (`Tetris.Audio`)
 - Sintetiza en tiempo real vía `AudioContext` (osciladores `square`, `triangle`, `sine`, `sawtooth` + envolventes `GainNode`), incluyendo fanfarria `victory` para Sprint completado.

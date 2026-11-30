@@ -1,6 +1,6 @@
 'use strict';
 
-// v1.2 - Navigation Flow & Sprint 40L
+// v1.3 - Ultra 2m, Zen, Dig, Sprint 40L & Navigation Flow
 const CACHE_NAME = 'tetris-clasico-v1';
 const CACHE_PREFIX = 'tetris-clasico-';
 

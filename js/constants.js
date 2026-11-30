@@ -207,13 +207,26 @@
 
   var STORAGE_KEY = 'tetris_clasico_v1';
   var SPRINT_STORAGE_KEY = 'tetris_clasico_sprint_v1';
+  var MODES_STORAGE_KEY = 'tetris_clasico_modes_v1';
   var CACHE_NAME = 'tetris-clasico-v1';
 
   var GAME_MODES = {
     MARATHON: 'marathon',
-    SPRINT: 'sprint'
+    SPRINT: 'sprint',
+    ULTRA: 'ultra',
+    ZEN: 'zen',
+    DIG: 'dig'
   };
   var SPRINT_TARGET_LINES = 40;
+  var ULTRA_DURATION_MS = 120000;
+  var DIG_GARBAGE_ROWS = 10;
+  var GARBAGE_CELL = 'G';
+  var GARBAGE_COLOR = {
+    fill: '#64748b',
+    light: '#cbd5e1',
+    dark: '#334155',
+    glow: 'rgba(148, 163, 184, 0.45)'
+  };
 
   var DEFAULT_STATE = {
     bestScore: 0,
@@ -229,6 +242,19 @@
     bestTimeMs: null,
     bestScore: 0,
     completedRuns: 0
+  };
+
+  var DEFAULT_MODES_STATE = {
+    ultra: {
+      bestScore: 0,
+      bestLines: 0,
+      completedRuns: 0
+    },
+    dig: {
+      bestTimeMs: null,
+      bestScore: 0,
+      completedRuns: 0
+    }
   };
 
   function isFiniteInteger(n) {
@@ -324,11 +350,17 @@
     HARD_DROP_POINTS: HARD_DROP_POINTS,
     STORAGE_KEY: STORAGE_KEY,
     SPRINT_STORAGE_KEY: SPRINT_STORAGE_KEY,
+    MODES_STORAGE_KEY: MODES_STORAGE_KEY,
     CACHE_NAME: CACHE_NAME,
     GAME_MODES: GAME_MODES,
     SPRINT_TARGET_LINES: SPRINT_TARGET_LINES,
+    ULTRA_DURATION_MS: ULTRA_DURATION_MS,
+    DIG_GARBAGE_ROWS: DIG_GARBAGE_ROWS,
+    GARBAGE_CELL: GARBAGE_CELL,
+    GARBAGE_COLOR: GARBAGE_COLOR,
     DEFAULT_STATE: DEFAULT_STATE,
     DEFAULT_SPRINT_STATE: DEFAULT_SPRINT_STATE,
+    DEFAULT_MODES_STATE: DEFAULT_MODES_STATE,
     getWallKicks: getWallKicks,
     getGravityMs: getGravityMs,
     getSoftDropMs: getSoftDropMs

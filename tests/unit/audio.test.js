@@ -36,6 +36,9 @@ describe('Tetris.Audio', () => {
     audio.handleEvents([
       { type: 'lineClear', count: 4 },
       { type: 'sprintComplete', timeMs: 42000 },
+      { type: 'ultraComplete', timeMs: 120000 },
+      { type: 'digComplete', timeMs: 31000 },
+      { type: 'zenReset' },
       { type: 'gameOver', reason: 'sprint_complete', victory: true }
     ]);
     audio.syncState('playing');

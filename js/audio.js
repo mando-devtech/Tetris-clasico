@@ -373,7 +373,7 @@
         } else if (ev.type === 'hardDrop') {
           hasHardDrop = true;
           playSfx('hardDrop');
-        } else if (ev.type === 'sprintComplete') {
+        } else if (ev.type === 'sprintComplete' || ev.type === 'ultraComplete' || ev.type === 'digComplete') {
           hasVictory = true;
           playSfx('victory');
         }
@@ -384,7 +384,7 @@
           playSfx('move');
         } else if (ev.type === 'rotate') {
           playSfx('rotate');
-        } else if (ev.type === 'hold') {
+        } else if (ev.type === 'hold' || ev.type === 'zenReset') {
           playSfx('hold');
         } else if (ev.type === 'softDrop') {
           playSfx('softDrop');
