@@ -36,7 +36,10 @@ Construir una aplicación web clásica de **Tetris** con interfaz moderna, estab
 
 ---
 
-## 3. Reglas UX Importantes
+## 3. Reglas UX y Flujo de Navegación Estándar
+- **Máquina de estados (4 pantallas + modal `origin-preserving`):** `Menú Principal (#overlay-start)` ↔ `En Partida` ↔ `Pausa (#overlay-pause)` ↔ `Fin de Partida (#overlay-gameover)`.
+- **Pausa contextual (`#btn-pause`):** solo habilitado durante partida activa (`playing` / `paused`); deshabilitado en `menu` y `gameover`.
+- **Retorno a selector de modo:** `#overlay-pause` (`Continuar`, `Reiniciar`, `Ajustes`, `Menú principal`) y `#overlay-gameover` (`Jugar de nuevo`, `Ajustes`, `Menú principal`) permiten volver directo a `#overlay-start` para cambiar entre **Maratón** y **Sprint 40L** o cambiar la velocidad.
 - **Botones de barra superior (`#btn-pause`, `#btn-settings`, `#btn-music`, `#btn-sfx`):** siempre ejecutan `.blur()` al hacer clic para que presionar `Espacio` después no reactive el botón por accidente.
 - **Auto-pausa:** al abrir **Ajustes** o al perder el foco (`blur` / `visibilitychange`), el juego pausa la gravedad y limpia teclas/gestos retenidos para evitar movimientos fantasma al reanudar.
 - **Idioma:** 100% en español (`<html lang="es">`, `<title>Tetris Clásico</title>`, guías de control y mensajes ARIA).

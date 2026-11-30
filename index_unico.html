@@ -168,6 +168,17 @@ body {
   color: var(--text-muted);
 }
 
+.icon-btn:disabled {
+  opacity: 0.3;
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.icon-btn:disabled:hover {
+  border-color: var(--glass-border);
+  background: rgba(30, 41, 59, 0.75);
+}
+
 /* Diseño principal Escritorio */
 .game-layout {
   flex: 1 1 auto;
@@ -404,7 +415,8 @@ body {
 }
 
 .primary-btn,
-.secondary-btn {
+.secondary-btn,
+.tertiary-btn {
   width: 100%;
   padding: 11px 16px;
   border-radius: var(--radius-md);
@@ -412,7 +424,7 @@ body {
   font-weight: 700;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: transform 0.1s ease, filter 0.15s ease;
+  transition: transform 0.1s ease, filter 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .primary-btn {
@@ -433,6 +445,19 @@ body {
 
 .secondary-btn:hover {
   border-color: var(--accent-cyan);
+}
+
+.tertiary-btn {
+  padding: 9px 14px;
+  font-size: 0.86rem;
+  background: rgba(15, 23, 42, 0.55);
+  border-color: rgba(148, 163, 184, 0.16);
+  color: var(--text-muted);
+}
+
+.tertiary-btn:hover {
+  border-color: rgba(148, 163, 184, 0.4);
+  color: var(--text-main);
 }
 
 .record-badge {
@@ -874,8 +899,9 @@ body {
             <h2 id="pause-title" class="overlay-title">PAUSA</h2>
             <div class="overlay-actions">
               <button type="button" id="btn-resume" class="primary-btn">Continuar</button>
-              <button type="button" id="btn-pause-settings" class="secondary-btn">Ajustes</button>
               <button type="button" id="btn-restart" class="secondary-btn">Reiniciar</button>
+              <button type="button" id="btn-pause-settings" class="secondary-btn">Ajustes</button>
+              <button type="button" id="btn-pause-menu" class="tertiary-btn">Menú principal</button>
             </div>
           </div>
         </div>
@@ -906,6 +932,7 @@ body {
             <div class="overlay-actions">
               <button type="button" id="btn-play-again" class="primary-btn">Jugar de nuevo</button>
               <button type="button" id="btn-gameover-settings" class="secondary-btn">Ajustes</button>
+              <button type="button" id="btn-gameover-menu" class="tertiary-btn">Menú principal</button>
             </div>
           </div>
         </div>
@@ -4079,6 +4106,7 @@ body {
       btnResume: document.getElementById('btn-resume'),
       btnPauseSettings: document.getElementById('btn-pause-settings'),
       btnRestart: document.getElementById('btn-restart'),
+      btnPauseMenu: document.getElementById('btn-pause-menu'),
       overlayGameover: document.getElementById('overlay-gameover'),
       gameoverTitle: document.getElementById('gameover-title'),
       gameoverSummaryStats: document.getElementById('gameover-summary-stats'),
@@ -4091,6 +4119,7 @@ body {
       gameoverRecordBadge: document.getElementById('gameover-record-badge'),
       btnPlayAgain: document.getElementById('btn-play-again'),
       btnGameoverSettings: document.getElementById('btn-gameover-settings'),
+      btnGameoverMenu: document.getElementById('btn-gameover-menu'),
       modalSettings: document.getElementById('modal-settings'),
       sensitivitySlider: document.getElementById('sensitivity-slider'),
       sensitivityValue: document.getElementById('sensitivity-value'),
@@ -4192,6 +4221,12 @@ body {
       if (el.overlayPause) el.overlayPause.hidden = status !== 'paused';
       if (el.overlayGameover) el.overlayGameover.hidden = status !== 'gameover';
       if (el.modalSettings) el.modalSettings.hidden = !settingsOpen;
+      if (el.btnPause) {
+        var canPause = status === 'playing' || status === 'paused';
+        el.btnPause.disabled = !canPause;
+        el.btnPause.setAttribute('aria-disabled', String(!canPause));
+        el.btnPause.setAttribute('aria-pressed', String(status === 'paused'));
+      }
     }
 
     function updateHud(snap) {
@@ -4321,6 +4356,20 @@ body {
       syncOverlays(engine.getSnapshot().status);
     }
 
+    function goToMenu() {
+      audio.unlock();
+      settingsOpen = false;
+      engine.reset();
+      renderer.resetEffects();
+      input.clearAll();
+      var snap = engine.getSnapshot();
+      lastStatus = snap.status;
+      audio.syncState(snap.status);
+      syncModeUI();
+      syncOverlays(snap.status);
+      updateHud(snap);
+    }
+
     var input = InputMod.createInputController({
       boardElement: el.boardStage,
       holdElement: el.holdBox,
@@ -4391,6 +4440,8 @@ body {
     bindButton(el.btnRestart, startNewGame);
     bindButton(el.btnPause, togglePauseGame);
     bindButton(el.btnResume, resumeGame);
+    bindButton(el.btnPauseMenu, goToMenu);
+    bindButton(el.btnGameoverMenu, goToMenu);
     bindButton(el.btnSettings, openSettings);
     bindButton(el.btnStartSettings, openSettings);
     bindButton(el.btnPauseSettings, openSettings);

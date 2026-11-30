@@ -157,6 +157,17 @@ body {
   color: var(--text-muted);
 }
 
+.icon-btn:disabled {
+  opacity: 0.3;
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.icon-btn:disabled:hover {
+  border-color: var(--glass-border);
+  background: rgba(30, 41, 59, 0.75);
+}
+
 /* Diseño principal Escritorio */
 .game-layout {
   flex: 1 1 auto;
@@ -393,7 +404,8 @@ body {
 }
 
 .primary-btn,
-.secondary-btn {
+.secondary-btn,
+.tertiary-btn {
   width: 100%;
   padding: 11px 16px;
   border-radius: var(--radius-md);
@@ -401,7 +413,7 @@ body {
   font-weight: 700;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: transform 0.1s ease, filter 0.15s ease;
+  transition: transform 0.1s ease, filter 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .primary-btn {
@@ -422,6 +434,19 @@ body {
 
 .secondary-btn:hover {
   border-color: var(--accent-cyan);
+}
+
+.tertiary-btn {
+  padding: 9px 14px;
+  font-size: 0.86rem;
+  background: rgba(15, 23, 42, 0.55);
+  border-color: rgba(148, 163, 184, 0.16);
+  color: var(--text-muted);
+}
+
+.tertiary-btn:hover {
+  border-color: rgba(148, 163, 184, 0.4);
+  color: var(--text-main);
 }
 
 .record-badge {

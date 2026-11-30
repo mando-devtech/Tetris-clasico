@@ -271,6 +271,7 @@
       btnResume: document.getElementById('btn-resume'),
       btnPauseSettings: document.getElementById('btn-pause-settings'),
       btnRestart: document.getElementById('btn-restart'),
+      btnPauseMenu: document.getElementById('btn-pause-menu'),
       overlayGameover: document.getElementById('overlay-gameover'),
       gameoverTitle: document.getElementById('gameover-title'),
       gameoverSummaryStats: document.getElementById('gameover-summary-stats'),
@@ -283,6 +284,7 @@
       gameoverRecordBadge: document.getElementById('gameover-record-badge'),
       btnPlayAgain: document.getElementById('btn-play-again'),
       btnGameoverSettings: document.getElementById('btn-gameover-settings'),
+      btnGameoverMenu: document.getElementById('btn-gameover-menu'),
       modalSettings: document.getElementById('modal-settings'),
       sensitivitySlider: document.getElementById('sensitivity-slider'),
       sensitivityValue: document.getElementById('sensitivity-value'),
@@ -384,6 +386,12 @@
       if (el.overlayPause) el.overlayPause.hidden = status !== 'paused';
       if (el.overlayGameover) el.overlayGameover.hidden = status !== 'gameover';
       if (el.modalSettings) el.modalSettings.hidden = !settingsOpen;
+      if (el.btnPause) {
+        var canPause = status === 'playing' || status === 'paused';
+        el.btnPause.disabled = !canPause;
+        el.btnPause.setAttribute('aria-disabled', String(!canPause));
+        el.btnPause.setAttribute('aria-pressed', String(status === 'paused'));
+      }
     }
 
     function updateHud(snap) {
@@ -513,6 +521,20 @@
       syncOverlays(engine.getSnapshot().status);
     }
 
+    function goToMenu() {
+      audio.unlock();
+      settingsOpen = false;
+      engine.reset();
+      renderer.resetEffects();
+      input.clearAll();
+      var snap = engine.getSnapshot();
+      lastStatus = snap.status;
+      audio.syncState(snap.status);
+      syncModeUI();
+      syncOverlays(snap.status);
+      updateHud(snap);
+    }
+
     var input = InputMod.createInputController({
       boardElement: el.boardStage,
       holdElement: el.holdBox,
@@ -583,6 +605,8 @@
     bindButton(el.btnRestart, startNewGame);
     bindButton(el.btnPause, togglePauseGame);
     bindButton(el.btnResume, resumeGame);
+    bindButton(el.btnPauseMenu, goToMenu);
+    bindButton(el.btnGameoverMenu, goToMenu);
     bindButton(el.btnSettings, openSettings);
     bindButton(el.btnStartSettings, openSettings);
     bindButton(el.btnPauseSettings, openSettings);

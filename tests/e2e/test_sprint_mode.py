@@ -207,6 +207,48 @@ class TestSprint40Mode(TetrisE2EBaseCase):
         )
         self.assertPageClean(corrupt_page)
 
+    def test_navigation_pause_contextual_and_return_to_main_menu(self) -> None:
+        page = self.open_desktop_page(self.server.base_url, rng_seed=44)
+        _wait_raf(page, 2)
+
+        # In Start menu, #btn-pause must be disabled
+        self.assertTrue(page.locator(SELECTORS["btn_pause"]).is_disabled())
+
+        # Start Sprint 40L -> #btn-pause becomes enabled
+        page.locator(SPRINT_SELECTORS["btn_mode_sprint"]).click()
+        page.locator(SELECTORS["btn_play"]).click()
+        _wait_raf(page, 2)
+        self.assertFalse(page.locator(SELECTORS["btn_pause"]).is_disabled())
+
+        # Pause -> Menú principal (#btn-pause-menu) returns to Start menu and disables #btn-pause
+        page.locator(SELECTORS["btn_pause"]).click()
+        _wait_raf(page, 1)
+        self.assertTrue(is_element_visible(page, SELECTORS["overlay_pause"], require_interactive=True))
+        page.locator("#btn-pause-menu").click()
+        _wait_raf(page, 2)
+        self.assertTrue(is_element_visible(page, SELECTORS["overlay_start"], require_interactive=True))
+        self.assertFalse(is_element_visible(page, SELECTORS["overlay_pause"]))
+        self.assertTrue(page.locator(SELECTORS["btn_pause"]).is_disabled())
+
+        # Switch back to Marathon from Start menu, start, top-out -> Menú principal (#btn-gameover-menu)
+        page.locator(SPRINT_SELECTORS["btn_mode_marathon"]).click()
+        page.locator(SELECTORS["btn_play"]).click()
+        _wait_raf(page, 2)
+        self.assertFalse(is_element_visible(page, SPRINT_SELECTORS["time_row"]))
+        for _ in range(45):
+            if is_element_visible(page, SELECTORS["overlay_gameover"]):
+                break
+            page.keyboard.press("Space")
+            page.wait_for_timeout(15)
+        self.assertTrue(is_element_visible(page, SELECTORS["overlay_gameover"], require_interactive=True))
+        self.assertTrue(page.locator(SELECTORS["btn_pause"]).is_disabled())
+
+        page.locator("#btn-gameover-menu").click()
+        _wait_raf(page, 2)
+        self.assertTrue(is_element_visible(page, SELECTORS["overlay_start"], require_interactive=True))
+        self.assertFalse(is_element_visible(page, SELECTORS["overlay_gameover"]))
+        self.assertPageClean(page)
+
 
 if __name__ == "__main__":
     unittest.main()

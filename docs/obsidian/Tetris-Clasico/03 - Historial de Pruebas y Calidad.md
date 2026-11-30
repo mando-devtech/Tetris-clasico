@@ -34,7 +34,7 @@ Comando: `python3 -m unittest discover -s tests/e2e -v`
 4. **Overlay de Pausa detrás de Ajustes (`js/main.js`):** mantener `#overlay-pause` visible detrás de `#modal-settings` cuando se abre desde pausa.
 5. **Texto completo del badge Xbox (`js/main.js`):** mostrar `'Control Xbox conectado'` / `'Control conectado'` en `#gamepad-badge`.
 
-### Resumen de resultados E2E tras verificación local en Windows (**70 / 70 aprobadas**)
+### Resumen de resultados E2E tras verificación local en Windows (**71 / 71 aprobadas**)
 | Área | Cobertura | Resultado |
 | :--- | :--- | :--- |
 | **Área A** (`test_area_a_runtime_pwa.py`) | `file://`, HTTP root, subruta GitHub Pages, offline SW, aislamiento *Diana Sudoku*, resiliencia `localStorage` | **10 / 10** |
@@ -43,10 +43,10 @@ Comando: `python3 -m unittest discover -s tests/e2e -v`
 | **Área D** (`test_area_d_mobile_touch.py`) | Viewports móviles (`>=80%` alto tablero), tap, arrastre lateral, soft drop vs flick, hold swipe, slider `1–10`, multitouch, `pointercancel` | **12 / 12** |
 | **Área E** (`test_area_e_gamepad.py`) | Detección Xbox, stick `deadzone 0.30`, `D-Pad`, botones `A/B/X/LB/RB/Start`, desconexión segura | **11 / 11** |
 | **Área F** (`test_area_f_visual_audio_es.py`) | Audio Web Audio sin red, HiDPI `dpr<=2`, UI 100% español, récords, modales | **11 / 11** |
-| **Sprint 40L** (`test_sprint_mode.py`) | Selector de modo, cronómetro activo/pausa, móvil `360×640 >=80%`, récord tiempo y aislamiento *Diana Sudoku* | **4 / 4** |
+| **Sprint 40L y Navegación** (`test_sprint_mode.py`) | Selector de modo, cronómetro activo/pausa, móvil `360×640 >=80%`, récord tiempo, pausa contextual y retorno a menú principal | **5 / 5** |
 
 > [!note] Notas de mantenimiento y verificación
-> - Tras incorporar **Sprint 40 Líneas** y sus pruebas dedicadas (`test_sprint_mode.py`), todas las **70 / 70 pruebas E2E** y **45 / 45 pruebas unitarias** pasan en Windows (`D:\Armando\source\Personal\tetris-clasico\.venv`).
+> - Tras incorporar **Sprint 40 Líneas**, el flujo estándar de navegación (`Menú principal` en Pausa/Game Over y pausa contextual) y sus pruebas dedicadas (`test_sprint_mode.py`), todas las **71 / 71 pruebas E2E** y **45 / 45 pruebas unitarias** pasan en Windows (`D:\Armando\source\Personal\tetris-clasico\.venv`).
 > - El bundle único `index_unico.html` fue verificado aparte en Playwright bajo `file://` con **0 errores de consola**, **0 errores de página** y flujo completo de partida + modal de Ajustes funcional.
 
 Ver estado de despliegue en [[04 - Despliegue, GitHub Pages y Pendientes]].
