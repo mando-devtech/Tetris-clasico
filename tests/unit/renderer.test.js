@@ -52,7 +52,8 @@ describe('Tetris.Renderer', () => {
     renderer.triggerEffects([
       { type: 'hardDrop', piece: 'I', col: 3, width: 4, startY: 2, endY: 18, cells: 16 },
       { type: 'lineClear', count: 4, rows: [20, 21, 22, 23], isTetris: true, isBackToBack: true, combo: 1 },
-      { type: 'levelUp', level: 2 }
+      { type: 'levelUp', level: 2 },
+      { type: 'sprintComplete', timeMs: 42000 }
     ]);
 
     const board = Array.from({ length: 24 }, () => Array(10).fill(null));

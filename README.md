@@ -7,7 +7,9 @@ Aplicación web moderna del clásico **Tetris** en español, construida con **HT
 ## Características principales
 
 - **Reglas modernas estándar:** Generador *7-Bag*, rotación oficial **SRS** con *wall-kicks*, *Lock Delay* de 500 ms (hasta 15 reinicios), pieza fantasma (*Ghost*), guardar pieza (*Hold*) y vista previa de las **3 próximas piezas**.
-- **Modo Maratón:** Selector de nivel inicial (`1–15`), subida de nivel cada 10 líneas, bonos *Back-to-Back* y *Combo*, con récords guardados localmente en el navegador.
+- **Modos de juego:**
+  - **Modo Maratón:** Selector de nivel inicial (`1–15`), subida de nivel cada 10 líneas, bonos *Back-to-Back* y *Combo*, con récords guardados localmente en el navegador.
+  - **Sprint 40 Líneas:** Modo contrarreloj para limpiar **40 líneas** en el menor tiempo posible (`MM:SS.cc`), con velocidad fija seleccionable (`1–15`), cronómetro que se pausa automáticamente y registro local de mejor tiempo.
 - **Controles completos:**
   - **Computadora (Teclado):** `← / →` mover, `↓` caída rápida, `↑ / X` rotar derecha, `Z` rotar izquierda, `Espacio` caída instantánea (*Hard Drop*), `C / Shift` guardar (*Hold*), `P / Esc` pausa.
   - **Teléfono celular (Solo gestos):** Arrastrar `← / →` para mover, toque corto para rotar, arrastrar `↓` para caída rápida, deslizar rápido `↓` (*flick*) para caída instantánea y tocar la caja de *Hold* (o deslizar `↑`) para guardar pieza. Incluye **slider de sensibilidad táctil (`1–10`)** en Ajustes.

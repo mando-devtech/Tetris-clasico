@@ -1,5 +1,6 @@
 'use strict';
 
+// v1.1 - Sprint 40 Lineas
 const CACHE_NAME = 'tetris-clasico-v1';
 const CACHE_PREFIX = 'tetris-clasico-';
 

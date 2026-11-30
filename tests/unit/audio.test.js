@@ -32,7 +32,12 @@ describe('Tetris.Audio', () => {
     assert.equal(audio.isSfxEnabled(), true);
     assert.equal(audio.unlock(), false);
     audio.playSfx('rotate');
-    audio.handleEvents([{ type: 'lineClear', count: 4 }]);
+    audio.playSfx('victory');
+    audio.handleEvents([
+      { type: 'lineClear', count: 4 },
+      { type: 'sprintComplete', timeMs: 42000 },
+      { type: 'gameOver', reason: 'sprint_complete', victory: true }
+    ]);
     audio.syncState('playing');
     audio.setMusicEnabled(false);
     assert.equal(audio.isMusicEnabled(), false);

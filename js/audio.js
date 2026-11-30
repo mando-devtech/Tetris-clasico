@@ -345,6 +345,11 @@
         playTone(440, 554.37, 0.09, 'triangle', 0.25, 0);
         playTone(554.37, 659.25, 0.09, 'triangle', 0.25, 0.08);
         playTone(659.25, 880, 0.18, 'triangle', 0.28, 0.16);
+      } else if (name === 'victory') {
+        playTone(523.25, 523.25, 0.10, 'triangle', 0.24, 0);
+        playTone(659.25, 659.25, 0.10, 'triangle', 0.24, 0.09);
+        playTone(783.99, 783.99, 0.10, 'triangle', 0.25, 0.18);
+        playTone(1046.5, 1046.5, 0.30, 'triangle', 0.30, 0.27);
       } else if (name === 'gameOver') {
         playTone(392, 349.23, 0.16, 'sawtooth', 0.24, 0);
         playTone(349.23, 293.66, 0.16, 'sawtooth', 0.24, 0.15);
@@ -358,6 +363,7 @@
       }
       var hasLineClear = false;
       var hasHardDrop = false;
+      var hasVictory = false;
       var i, ev;
       for (i = 0; i < events.length; i++) {
         ev = events[i];
@@ -367,6 +373,9 @@
         } else if (ev.type === 'hardDrop') {
           hasHardDrop = true;
           playSfx('hardDrop');
+        } else if (ev.type === 'sprintComplete') {
+          hasVictory = true;
+          playSfx('victory');
         }
       }
       for (i = 0; i < events.length; i++) {
@@ -383,7 +392,7 @@
           playSfx('lock');
         } else if (ev.type === 'levelUp') {
           playSfx('levelUp');
-        } else if (ev.type === 'gameOver') {
+        } else if (ev.type === 'gameOver' && !ev.victory && !hasVictory) {
           playSfx('gameOver');
         }
       }

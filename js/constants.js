@@ -206,7 +206,14 @@
   var HARD_DROP_POINTS = 2;
 
   var STORAGE_KEY = 'tetris_clasico_v1';
+  var SPRINT_STORAGE_KEY = 'tetris_clasico_sprint_v1';
   var CACHE_NAME = 'tetris-clasico-v1';
+
+  var GAME_MODES = {
+    MARATHON: 'marathon',
+    SPRINT: 'sprint'
+  };
+  var SPRINT_TARGET_LINES = 40;
 
   var DEFAULT_STATE = {
     bestScore: 0,
@@ -216,6 +223,12 @@
     musicEnabled: true,
     sfxEnabled: true,
     startLevel: MIN_START_LEVEL
+  };
+
+  var DEFAULT_SPRINT_STATE = {
+    bestTimeMs: null,
+    bestScore: 0,
+    completedRuns: 0
   };
 
   function isFiniteInteger(n) {
@@ -310,8 +323,12 @@
     SOFT_DROP_POINTS: SOFT_DROP_POINTS,
     HARD_DROP_POINTS: HARD_DROP_POINTS,
     STORAGE_KEY: STORAGE_KEY,
+    SPRINT_STORAGE_KEY: SPRINT_STORAGE_KEY,
     CACHE_NAME: CACHE_NAME,
+    GAME_MODES: GAME_MODES,
+    SPRINT_TARGET_LINES: SPRINT_TARGET_LINES,
     DEFAULT_STATE: DEFAULT_STATE,
+    DEFAULT_SPRINT_STATE: DEFAULT_SPRINT_STATE,
     getWallKicks: getWallKicks,
     getGravityMs: getGravityMs,
     getSoftDropMs: getSoftDropMs

@@ -26,7 +26,7 @@ Construir una aplicación web clásica de **Tetris** con interfaz moderna, estab
 | **Alojamiento** | GitHub Pages + ejecución local directa | Compatible con `https://` en subruta (`/Tetris-clasico/`) y `file://`. |
 | **Stack técnico** | HTML5 + CSS3 + JavaScript puro (sin build) | Cero Node/Vite requeridos para desplegar; scripts `<script defer>` sin `type="module"` para evitar errores CORS en `file://`. |
 | **Reglas de juego** | Tetris moderno estándar (Guideline) | *7-Bag*, SRS con *wall-kicks*, *Lock Delay* 500 ms, pieza fantasma (*Ghost*), *Hold* (1 por turno) y vista de 3 próximas piezas. |
-| **Modo y progresión** | Modo Maratón (nivel inicial `1–15`) | Sube de nivel cada 10 líneas; récords (`bestScore`, `bestLevel`, `bestLines`) guardados en `localStorage`. |
+| **Modo y progresión** | **Modo Maratón** (`1–15`) y **Sprint 40 Líneas** | Maratón sube nivel cada 10 líneas; Sprint fija la velocidad elegida y cronometra (`MM:SS.cc`) hasta 40 líneas. Récords separados en `localStorage`. |
 | **Controles PC** | Flechas + teclas estándar | `←/→` mover, `↓` soft drop, `↑/X` rotar der., `Z` rotar izq., `Espacio` hard drop, `C/Shift` hold, `P/Esc` pausa. |
 | **Controles Celular** | **Solo gestos** sobre el tablero + Slider de sensibilidad (`1–10`) | Sin botones virtuales estorbando el tablero: arrastrar `←/→` mueve por celda, tap corta rota, arrastrar `↓` soft drop, flick rápido `↓` hard drop, tap en Hold o swipe `↑` guarda pieza. |
 | **Control Xbox** | **Gamepad API** (estándar consola moderna) | `D-Pad/Stick ←→` mover, `D-Pad/Stick ↓` soft drop, `D-Pad ↑` hard drop (stick arriba ignorado), `A/B` rotar der., `X` rotar izq., `LB/RB` hold, `Menú/Start` pausa. |

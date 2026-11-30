@@ -33,6 +33,7 @@ Volver a [[00 - Tetris Clásico (Brain Maestro)]].
 - [x] Subir la versión modular completa (`index.html`, `styles.css`, `js/`, `icons/`, `manifest.webmanifest`, `service-worker.js`, `.nojekyll`) para activar la instalación PWA completa en iOS y Android.
 - [x] Resolver los casos E2E pendientes (`66/66` aprobados en local).
 - [ ] Agregar pruebas E2E combinadas/end-to-end adicionales (`test_tier3_combinations.py`, `test_tier4_scenarios.py`, Tier 5) si se integra CI con GitHub Actions.
-- [ ] Agregar modos extra opcionales (**Sprint 40 líneas**, **Ultra 2 min**, **Modo Zen**).
+- [x] Agregar modo **Sprint 40 líneas** (selector, velocidad fija, cronómetro `MM:SS.cc`, fanfarria/aviso de victoria, récord `tetris_clasico_sprint_v1` y pruebas completas).
+- [ ] Agregar modos extra opcionales (**Ultra 2 min**, **Modo Zen**).
 - [ ] Agregar remapeo personalizable de botones para control de Xbox y teclado en Ajustes.
 - [ ] Agregar soporte de T-Spins y efectos hápticos (`navigator.vibrate`) opcionales en móvil al hacer Tetris / Hard Drop.

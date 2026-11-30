@@ -247,6 +247,8 @@
           }
         } else if (ev.type === 'levelUp') {
           addCallout('¡NIVEL ' + ev.level + '!', '#4ade80');
+        } else if (ev.type === 'sprintComplete') {
+          addCallout('¡40 LÍNEAS!', '#4ade80');
         }
       }
     }

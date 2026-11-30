@@ -156,4 +156,65 @@ describe('Tetris.Engine', () => {
     assert.equal(engine.getSnapshot().status, 'menu');
     assert.equal(engine.getSnapshot().score, 0);
   });
+
+  it('runs Sprint 40L mode with fixed level, active-only timer, and completes on target lines', () => {
+    const engine = Engine.createEngine({ rng: makeLcg(77) });
+    engine.start(4, { mode: 'sprint', targetLines: 40 });
+    let snap = engine.getSnapshot();
+    assert.equal(snap.mode, 'sprint');
+    assert.equal(snap.targetLines, 40);
+    assert.equal(snap.linesRemaining, 40);
+    assert.equal(snap.elapsedMs, 0);
+    assert.equal(snap.level, 4);
+
+    // Timer advances only when playing (frozen while paused)
+    engine.step(250);
+    assert.equal(engine.getSnapshot().elapsedMs, 250);
+    engine.pause();
+    engine.step(500);
+    assert.equal(engine.getSnapshot().elapsedMs, 250);
+    engine.resume();
+    engine.step(125);
+    assert.equal(engine.getSnapshot().elapsedMs, 375);
+
+    // Verify fixed level and exact completion at targetLines
+    const customRng = () => 0.99; // Fisher-Yates with j = i preserves [I, O, T, S, Z, J, L]
+    const sprint1 = Engine.createEngine({ rng: customRng });
+    sprint1.start(5, { mode: 'sprint', targetLines: 1 });
+    sprint1.step(400);
+    // 1) I at cols 0..3
+    for (let i = 0; i < 4; i++) sprint1.moveLeft();
+    sprint1.hardDrop();
+    // 2) O at cols 4..5
+    sprint1.hardDrop();
+    // 3) T at cols 6..8
+    for (let i = 0; i < 3; i++) sprint1.moveRight();
+    sprint1.hardDrop();
+    // 4) S, 5) Z, 6) J, 7) L -> stack on cols 0..6 (leaving col 9 empty)
+    for (let k = 0; k < 4; k++) {
+      for (let m = 0; m < 4; m++) sprint1.moveLeft();
+      sprint1.hardDrop();
+    }
+    // 8) Next bag starts with I! Rotate CW and move right to col 9 to clear row 23
+    assert.equal(sprint1.getSnapshot().activePiece.type, 'I');
+    sprint1.rotateCW();
+    for (let m = 0; m < 6; m++) sprint1.moveRight();
+    const finishRes = sprint1.hardDrop();
+
+    assert.ok(finishRes.events.some(e => e.type === 'sprintComplete'));
+    const goEv = finishRes.events.find(e => e.type === 'gameOver');
+    assert.ok(goEv);
+    assert.equal(goEv.reason, 'sprint_complete');
+    assert.equal(goEv.victory, true);
+    assert.equal(goEv.mode, 'sprint');
+    assert.equal(goEv.timeMs, 400);
+    assert.equal(goEv.level, 5);
+
+    snap = sprint1.getSnapshot();
+    assert.equal(snap.status, 'gameover');
+    assert.equal(snap.gameOverReason, 'sprint_complete');
+    assert.equal(snap.activePiece, null);
+    assert.equal(snap.linesRemaining, 0);
+    assert.equal(snap.level, 5);
+  });
 });

@@ -13,6 +13,9 @@
     (typeof require === 'function' ? require('./input.js') : null);
 
   var STORAGE_KEY = Constants ? Constants.STORAGE_KEY : 'tetris_clasico_v1';
+  var SPRINT_STORAGE_KEY = Constants ? Constants.SPRINT_STORAGE_KEY : 'tetris_clasico_sprint_v1';
+  var GAME_MODES = Constants && Constants.GAME_MODES ? Constants.GAME_MODES : { MARATHON: 'marathon', SPRINT: 'sprint' };
+  var SPRINT_TARGET_LINES = Constants ? Constants.SPRINT_TARGET_LINES : 40;
   var DEFAULT_STATE = Constants ? Constants.DEFAULT_STATE : {
     bestScore: 0,
     bestLevel: 0,
@@ -22,8 +25,28 @@
     sfxEnabled: true,
     startLevel: 1
   };
+  var DEFAULT_SPRINT_STATE = Constants && Constants.DEFAULT_SPRINT_STATE ? Constants.DEFAULT_SPRINT_STATE : {
+    bestTimeMs: null,
+    bestScore: 0,
+    completedRuns: 0
+  };
 
   var memoryFallbackState = null;
+  var memoryFallbackSprintState = null;
+
+  function formatTimeMs(ms) {
+    var safeMs = typeof ms === 'number' && isFinite(ms) && ms > 0 ? ms : 0;
+    var totalCentiseconds = Math.floor(safeMs / 10);
+    var cs = totalCentiseconds % 100;
+    var totalSeconds = Math.floor(totalCentiseconds / 100);
+    var secs = totalSeconds % 60;
+    var mins = Math.floor(totalSeconds / 60);
+    return (
+      (mins < 10 ? '0' : '') + mins + ':' +
+      (secs < 10 ? '0' : '') + secs + '.' +
+      (cs < 10 ? '0' : '') + cs
+    );
+  }
 
   function cloneDefaultState() {
     return {
@@ -108,6 +131,69 @@
     return merged;
   }
 
+  function cloneDefaultSprintState() {
+    return {
+      bestTimeMs: null,
+      bestScore: 0,
+      completedRuns: 0
+    };
+  }
+
+  function sanitizeSprintState(raw) {
+    var base = cloneDefaultSprintState();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return base;
+    }
+    if (typeof raw.bestTimeMs === 'number' && isFinite(raw.bestTimeMs) && raw.bestTimeMs > 0) {
+      base.bestTimeMs = Math.round(raw.bestTimeMs);
+    }
+    base.bestScore = sanitizeInt(raw.bestScore, 0, null, base.bestScore);
+    base.completedRuns = sanitizeInt(raw.completedRuns, 0, null, base.completedRuns);
+    return base;
+  }
+
+  function loadSprintState(storageObj) {
+    try {
+      var store = storageObj !== undefined ? storageObj : (typeof window !== 'undefined' ? window.localStorage : null);
+      if (!store || typeof store.getItem !== 'function') {
+        return memoryFallbackSprintState ? sanitizeSprintState(memoryFallbackSprintState) : cloneDefaultSprintState();
+      }
+      var rawText = store.getItem(SPRINT_STORAGE_KEY);
+      if (!rawText) {
+        return memoryFallbackSprintState ? sanitizeSprintState(memoryFallbackSprintState) : cloneDefaultSprintState();
+      }
+      var parsed = JSON.parse(rawText);
+      var clean = sanitizeSprintState(parsed);
+      memoryFallbackSprintState = clean;
+      return clean;
+    } catch (err) {
+      return memoryFallbackSprintState ? sanitizeSprintState(memoryFallbackSprintState) : cloneDefaultSprintState();
+    }
+  }
+
+  function saveSprintState(partialState, storageObj) {
+    var current = loadSprintState(storageObj);
+    var nextBestTime = current.bestTimeMs;
+    if (partialState && partialState.bestTimeMs !== undefined) {
+      nextBestTime = partialState.bestTimeMs;
+    }
+    var merged = sanitizeSprintState({
+      bestTimeMs: nextBestTime,
+      bestScore: partialState && partialState.bestScore !== undefined ? partialState.bestScore : current.bestScore,
+      completedRuns: partialState && partialState.completedRuns !== undefined ? partialState.completedRuns : current.completedRuns
+    });
+    memoryFallbackSprintState = merged;
+    try {
+      var store = storageObj !== undefined ? storageObj : (typeof window !== 'undefined' ? window.localStorage : null);
+      if (store && typeof store.setItem === 'function') {
+        store.setItem(SPRINT_STORAGE_KEY, JSON.stringify(merged));
+      }
+    } catch (err) {
+      // Fallback safely to in-memory state
+    }
+    return merged;
+  }
+
   function registerPwaIfHttp() {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
       return;
@@ -143,11 +229,14 @@
     registerPwaIfHttp();
 
     var state = loadState();
+    var sprintState = loadSprintState();
+    var selectedMode = GAME_MODES.MARATHON;
     var settingsOpen = false;
     var lastStatus = 'menu';
 
     // DOM Elements
     var el = {
+      appShell: document.getElementById('app-shell'),
       boardStage: document.getElementById('board-stage'),
       boardCanvas: document.getElementById('board-canvas'),
       holdBox: document.getElementById('hold-box'),
@@ -156,15 +245,23 @@
       scoreValue: document.getElementById('score-value'),
       levelValue: document.getElementById('level-value'),
       linesValue: document.getElementById('lines-value'),
+      linesTargetSuffix: document.getElementById('lines-target-suffix'),
+      timeRow: document.getElementById('time-row'),
+      timeValue: document.getElementById('time-value'),
       bestScoreValue: document.getElementById('best-score-value'),
       bestLevelValue: document.getElementById('best-level-value'),
       bestLinesValue: document.getElementById('best-lines-value'),
+      bestSprintTimeValue: document.getElementById('best-sprint-time-value'),
       btnPause: document.getElementById('btn-pause'),
       btnSettings: document.getElementById('btn-settings'),
       btnMusic: document.getElementById('btn-music'),
       btnSfx: document.getElementById('btn-sfx'),
       gamepadBadge: document.getElementById('gamepad-badge'),
       overlayStart: document.getElementById('overlay-start'),
+      btnModeMarathon: document.getElementById('btn-mode-marathon'),
+      btnModeSprint: document.getElementById('btn-mode-sprint'),
+      startSubtitle: document.getElementById('start-subtitle'),
+      pickerLevelLabel: document.getElementById('picker-level-label'),
       btnLevelDown: document.getElementById('btn-level-down'),
       startLevelValue: document.getElementById('start-level-value'),
       btnLevelUp: document.getElementById('btn-level-up'),
@@ -175,9 +272,14 @@
       btnPauseSettings: document.getElementById('btn-pause-settings'),
       btnRestart: document.getElementById('btn-restart'),
       overlayGameover: document.getElementById('overlay-gameover'),
+      gameoverTitle: document.getElementById('gameover-title'),
+      gameoverSummaryStats: document.getElementById('gameover-summary-stats'),
       finalScoreValue: document.getElementById('final-score-value'),
       finalLevelValue: document.getElementById('final-level-value'),
       finalLinesValue: document.getElementById('final-lines-value'),
+      finalLinesTarget: document.getElementById('final-lines-target'),
+      finalTimeItem: document.getElementById('final-time-item'),
+      finalTimeValue: document.getElementById('final-time-value'),
       gameoverRecordBadge: document.getElementById('gameover-record-badge'),
       btnPlayAgain: document.getElementById('btn-play-again'),
       btnGameoverSettings: document.getElementById('btn-gameover-settings'),
@@ -242,6 +344,39 @@
       if (el.bestScoreValue) el.bestScoreValue.textContent = String(state.bestScore);
       if (el.bestLevelValue) el.bestLevelValue.textContent = String(state.bestLevel);
       if (el.bestLinesValue) el.bestLinesValue.textContent = String(state.bestLines);
+      if (el.bestSprintTimeValue) {
+        el.bestSprintTimeValue.textContent = sprintState.bestTimeMs !== null
+          ? formatTimeMs(sprintState.bestTimeMs)
+          : '--:--.--';
+      }
+    }
+
+    function syncModeUI() {
+      var isSprint = selectedMode === GAME_MODES.SPRINT;
+      if (el.appShell) {
+        el.appShell.classList.toggle('mode-sprint', isSprint);
+      }
+      if (el.btnModeMarathon) {
+        el.btnModeMarathon.classList.toggle('is-selected', !isSprint);
+        el.btnModeMarathon.setAttribute('aria-pressed', String(!isSprint));
+      }
+      if (el.btnModeSprint) {
+        el.btnModeSprint.classList.toggle('is-selected', isSprint);
+        el.btnModeSprint.setAttribute('aria-pressed', String(isSprint));
+      }
+      if (el.startSubtitle) {
+        el.startSubtitle.textContent = isSprint ? 'Sprint · 40 líneas' : 'Modo Maratón';
+      }
+      if (el.pickerLevelLabel) {
+        el.pickerLevelLabel.textContent = isSprint ? 'Velocidad fija (nivel)' : 'Nivel inicial';
+      }
+      if (el.linesTargetSuffix) {
+        el.linesTargetSuffix.hidden = !isSprint;
+        el.linesTargetSuffix.textContent = '/' + SPRINT_TARGET_LINES;
+      }
+      if (el.timeRow) {
+        el.timeRow.hidden = !isSprint;
+      }
     }
 
     function syncOverlays(status) {
@@ -255,6 +390,9 @@
       if (el.scoreValue) el.scoreValue.textContent = String(snap.score);
       if (el.levelValue) el.levelValue.textContent = String(snap.level);
       if (el.linesValue) el.linesValue.textContent = String(snap.lines);
+      if (el.timeValue && snap.mode === GAME_MODES.SPRINT) {
+        el.timeValue.textContent = formatTimeMs(snap.elapsedMs);
+      }
     }
 
     function processEvents(events) {
@@ -268,17 +406,48 @@
       for (i = 0; i < events.length; i++) {
         ev = events[i];
         if (ev.type === 'gameOver') {
-          var isNewRecord = ev.score > state.bestScore && ev.score > 0;
-          state = saveState({
-            bestScore: Math.max(state.bestScore, ev.score),
-            bestLevel: Math.max(state.bestLevel, ev.level),
-            bestLines: Math.max(state.bestLines, ev.lines)
-          });
-          syncRecordsUI();
-          if (el.finalScoreValue) el.finalScoreValue.textContent = String(ev.score);
-          if (el.finalLevelValue) el.finalLevelValue.textContent = String(ev.level);
-          if (el.finalLinesValue) el.finalLinesValue.textContent = String(ev.lines);
-          if (el.gameoverRecordBadge) el.gameoverRecordBadge.hidden = !isNewRecord;
+          if (ev.mode === GAME_MODES.SPRINT) {
+            var isSprintWin = Boolean(ev.victory);
+            var isNewSprintRecord = isSprintWin && (sprintState.bestTimeMs === null || ev.timeMs < sprintState.bestTimeMs);
+            if (isSprintWin) {
+              sprintState = saveSprintState({
+                bestTimeMs: isNewSprintRecord ? Math.max(1, Math.round(ev.timeMs)) : sprintState.bestTimeMs,
+                bestScore: Math.max(sprintState.bestScore, ev.score),
+                completedRuns: sprintState.completedRuns + 1
+              });
+              syncRecordsUI();
+            }
+            if (el.gameoverTitle) {
+              el.gameoverTitle.textContent = isSprintWin ? '¡SPRINT COMPLETADO!' : 'FIN DE LA PARTIDA';
+            }
+            if (el.finalScoreValue) el.finalScoreValue.textContent = String(ev.score);
+            if (el.finalLevelValue) el.finalLevelValue.textContent = String(ev.level);
+            if (el.finalLinesValue) el.finalLinesValue.textContent = String(ev.lines);
+            if (el.finalLinesTarget) {
+              el.finalLinesTarget.hidden = false;
+              el.finalLinesTarget.textContent = '/' + SPRINT_TARGET_LINES;
+            }
+            if (el.finalTimeItem) el.finalTimeItem.hidden = false;
+            if (el.finalTimeValue) el.finalTimeValue.textContent = formatTimeMs(ev.timeMs);
+            if (el.gameoverSummaryStats) el.gameoverSummaryStats.classList.add('has-time');
+            if (el.gameoverRecordBadge) el.gameoverRecordBadge.hidden = !isNewSprintRecord;
+          } else {
+            var isNewRecord = ev.score > state.bestScore && ev.score > 0;
+            state = saveState({
+              bestScore: Math.max(state.bestScore, ev.score),
+              bestLevel: Math.max(state.bestLevel, ev.level),
+              bestLines: Math.max(state.bestLines, ev.lines)
+            });
+            syncRecordsUI();
+            if (el.gameoverTitle) el.gameoverTitle.textContent = 'FIN DE LA PARTIDA';
+            if (el.finalScoreValue) el.finalScoreValue.textContent = String(ev.score);
+            if (el.finalLevelValue) el.finalLevelValue.textContent = String(ev.level);
+            if (el.finalLinesValue) el.finalLinesValue.textContent = String(ev.lines);
+            if (el.finalLinesTarget) el.finalLinesTarget.hidden = true;
+            if (el.finalTimeItem) el.finalTimeItem.hidden = true;
+            if (el.gameoverSummaryStats) el.gameoverSummaryStats.classList.remove('has-time');
+            if (el.gameoverRecordBadge) el.gameoverRecordBadge.hidden = !isNewRecord;
+          }
         }
       }
     }
@@ -287,7 +456,8 @@
       audio.unlock();
       renderer.resetEffects();
       input.clearAll();
-      var res = engine.start(state.startLevel);
+      syncModeUI();
+      var res = engine.start(state.startLevel, { mode: selectedMode });
       processEvents(res.events);
       var snap = engine.getSnapshot();
       lastStatus = snap.status;
@@ -429,6 +599,19 @@
       syncStartLevelUI();
     });
 
+    function selectMode(nextMode) {
+      selectedMode = nextMode === GAME_MODES.SPRINT ? GAME_MODES.SPRINT : GAME_MODES.MARATHON;
+      syncModeUI();
+    }
+
+    bindButton(el.btnModeMarathon, function () {
+      selectMode(GAME_MODES.MARATHON);
+    });
+
+    bindButton(el.btnModeSprint, function () {
+      selectMode(GAME_MODES.SPRINT);
+    });
+
     function toggleMusic() {
       var next = !audio.isMusicEnabled();
       audio.setMusicEnabled(next);
@@ -500,6 +683,7 @@
     syncSensitivityUI();
     syncStartLevelUI();
     syncRecordsUI();
+    syncModeUI();
     syncOverlays('menu');
 
     var lastTime = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
@@ -547,10 +731,16 @@
 
   var api = {
     STORAGE_KEY: STORAGE_KEY,
+    SPRINT_STORAGE_KEY: SPRINT_STORAGE_KEY,
     DEFAULT_STATE: DEFAULT_STATE,
+    DEFAULT_SPRINT_STATE: DEFAULT_SPRINT_STATE,
+    formatTimeMs: formatTimeMs,
     sanitizeState: sanitizeState,
     loadState: loadState,
     saveState: saveState,
+    sanitizeSprintState: sanitizeSprintState,
+    loadSprintState: loadSprintState,
+    saveSprintState: saveSprintState,
     bootApp: bootApp
   };
 

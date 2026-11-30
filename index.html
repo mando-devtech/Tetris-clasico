@@ -18,7 +18,7 @@
   <script defer src="./js/main.js"></script>
 </head>
 <body>
-  <div class="app-shell">
+  <div id="app-shell" class="app-shell">
     <!-- Barra superior (compacta en móvil, cabecera elegante en escritorio) -->
     <header class="top-bar glass-panel" aria-label="Barra superior del juego">
       <div class="brand-cluster">
@@ -71,6 +71,10 @@
               <dt>Más líneas</dt>
               <dd id="best-lines-value">0</dd>
             </div>
+            <div class="stat-row" id="best-sprint-row">
+              <dt>Mejor Sprint</dt>
+              <dd id="best-sprint-time-value">--:--.--</dd>
+            </div>
           </dl>
         </section>
       </aside>
@@ -83,10 +87,14 @@
         <div id="overlay-start" class="stage-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
           <div class="overlay-card glass-panel">
             <h1 id="start-title" class="overlay-title neon-text">TETRIS CLÁSICO</h1>
-            <p class="overlay-subtitle">Modo Maratón</p>
+            <div class="mode-switch" role="group" aria-label="Modo de juego">
+              <button type="button" id="btn-mode-marathon" class="mode-btn is-selected" data-mode="marathon" aria-pressed="true">Maratón</button>
+              <button type="button" id="btn-mode-sprint" class="mode-btn" data-mode="sprint" aria-pressed="false">Sprint 40L</button>
+            </div>
+            <p id="start-subtitle" class="overlay-subtitle">Modo Maratón</p>
 
             <div class="level-picker">
-              <span class="picker-label">Nivel inicial</span>
+              <span id="picker-level-label" class="picker-label">Nivel inicial</span>
               <div class="picker-controls">
                 <button type="button" id="btn-level-down" class="pill-btn" aria-label="Disminuir nivel inicial">−</button>
                 <span id="start-level-value" class="picker-value">1</span>
@@ -118,7 +126,7 @@
           <div class="overlay-card glass-panel">
             <h2 id="gameover-title" class="overlay-title">FIN DE LA PARTIDA</h2>
             <div id="gameover-record-badge" class="record-badge" hidden>¡NUEVO RÉCORD!</div>
-            <dl class="summary-stats">
+            <dl id="gameover-summary-stats" class="summary-stats">
               <div class="summary-item">
                 <dt>Puntaje</dt>
                 <dd id="final-score-value">0</dd>
@@ -129,7 +137,11 @@
               </div>
               <div class="summary-item">
                 <dt>Líneas</dt>
-                <dd id="final-lines-value">0</dd>
+                <dd><span id="final-lines-value">0</span><span id="final-lines-target" class="target-suffix" hidden>/40</span></dd>
+              </div>
+              <div class="summary-item" id="final-time-item" hidden>
+                <dt>Tiempo</dt>
+                <dd id="final-time-value">00:00.00</dd>
               </div>
             </dl>
             <div class="overlay-actions">
@@ -152,7 +164,7 @@
         <section class="glass-panel panel-card stats-card">
           <h2 class="panel-heading">PARTIDA</h2>
           <dl class="stat-list">
-            <div class="stat-row">
+            <div class="stat-row" id="score-row">
               <dt>Puntaje</dt>
               <dd id="score-value">0</dd>
             </div>
@@ -162,7 +174,11 @@
             </div>
             <div class="stat-row">
               <dt>Líneas</dt>
-              <dd id="lines-value">0</dd>
+              <dd><span id="lines-value">0</span><span id="lines-target-suffix" class="target-suffix" hidden>/40</span></dd>
+            </div>
+            <div class="stat-row" id="time-row" hidden>
+              <dt>Tiempo</dt>
+              <dd id="time-value">00:00.00</dd>
             </div>
           </dl>
         </section>

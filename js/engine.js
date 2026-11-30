@@ -25,6 +25,8 @@
   var COMBO_BASE = Constants.COMBO_BASE;
   var SOFT_DROP_POINTS = Constants.SOFT_DROP_POINTS;
   var HARD_DROP_POINTS = Constants.HARD_DROP_POINTS;
+  var GAME_MODES = Constants.GAME_MODES || { MARATHON: 'marathon', SPRINT: 'sprint' };
+  var SPRINT_TARGET_LINES = Constants.SPRINT_TARGET_LINES || 40;
 
   function createEmptyBoard() {
     var board = [];
@@ -70,6 +72,9 @@
       : NEXT_PREVIEW_COUNT;
 
     var status = 'menu';
+    var mode = GAME_MODES.MARATHON;
+    var targetLines = null;
+    var elapsedMs = 0;
     var gameOverReason = null;
     var board = createEmptyBoard();
     var bag = [];
@@ -148,6 +153,21 @@
       return collides(activePiece.type, activePiece.rot, activePiece.col, activePiece.row + 1);
     }
 
+    function normalizeMode(rawMode) {
+      return rawMode === GAME_MODES.SPRINT ? GAME_MODES.SPRINT : GAME_MODES.MARATHON;
+    }
+
+    function normalizeTargetLines(rawTarget, activeMode) {
+      if (activeMode !== GAME_MODES.SPRINT) {
+        return null;
+      }
+      var n = Math.floor(Number(rawTarget));
+      if (isFinite(n) && n >= 1) {
+        return n;
+      }
+      return SPRINT_TARGET_LINES;
+    }
+
     function triggerGameOver(reason, events) {
       status = 'gameover';
       gameOverReason = reason;
@@ -155,6 +175,9 @@
       events.push({
         type: 'gameOver',
         reason: reason,
+        victory: reason === 'sprint_complete',
+        mode: mode,
+        timeMs: elapsedMs,
         score: score,
         level: level,
         lines: lines
@@ -310,16 +333,34 @@
           preClearLevel: preClearLevel
         });
 
-        var newLevel = startLevel + Math.floor(lines / LINES_PER_LEVEL);
-        if (newLevel > level) {
-          level = newLevel;
-          events.push({
-            type: 'levelUp',
-            level: level
-          });
+        if (mode === GAME_MODES.MARATHON) {
+          var newLevel = startLevel + Math.floor(lines / LINES_PER_LEVEL);
+          if (newLevel > level) {
+            level = newLevel;
+            events.push({
+              type: 'levelUp',
+              level: level
+            });
+          }
         }
       } else {
         combo = -1;
+      }
+
+      if (mode === GAME_MODES.SPRINT && targetLines !== null && lines >= targetLines) {
+        canHold = false;
+        activePiece = null;
+        events.push({
+          type: 'sprintComplete',
+          mode: mode,
+          timeMs: elapsedMs,
+          lines: lines,
+          targetLines: targetLines,
+          score: score,
+          level: level
+        });
+        triggerGameOver('sprint_complete', events);
+        return;
       }
 
       canHold = true;
@@ -338,8 +379,12 @@
       return row;
     }
 
-    function start(initialLevel) {
+    function start(initialLevel, startOptions) {
       var events = [];
+      var sOpts = startOptions && typeof startOptions === 'object' ? startOptions : {};
+      mode = normalizeMode(sOpts.mode);
+      targetLines = normalizeTargetLines(sOpts.targetLines, mode);
+      elapsedMs = 0;
       startLevel = clampStartLevel(initialLevel !== undefined ? initialLevel : MIN_START_LEVEL);
       level = startLevel;
       score = 0;
@@ -401,6 +446,7 @@
       lockTimerMs = 0;
       lockMovesRemaining = MAX_LOCK_RESETS;
       lowestRow = 0;
+      elapsedMs = 0;
       softDropActive = false;
     }
 
@@ -411,6 +457,7 @@
       }
 
       var remaining = dtMs;
+      var startRemaining = remaining;
       var softDropCells = 0;
 
       while (remaining > 0 && status === 'playing' && activePiece) {
@@ -451,6 +498,8 @@
           }
         }
       }
+
+      elapsedMs += (startRemaining - remaining);
 
       if (softDropCells > 0) {
         events.push({ type: 'softDrop', cells: softDropCells });
@@ -607,6 +656,10 @@
     function getSnapshot() {
       return {
         status: status,
+        mode: mode,
+        targetLines: targetLines,
+        elapsedMs: elapsedMs,
+        linesRemaining: targetLines !== null ? Math.max(0, targetLines - lines) : null,
         gameOverReason: gameOverReason,
         board: cloneBoard(board),
         activePiece: activePiece ? {
